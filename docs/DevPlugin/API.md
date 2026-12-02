@@ -1265,7 +1265,7 @@ plugin_event.indeAPI.send_message(
 | event_id | ID | QQ 群/单聊被动回复使用的事件 ID，与 `reply_msg_id` 互斥 | None |
 
 QQ 群/单聊未显式传入 `reply_msg_id` 或 `event_id` 时，会从同一会话的事件上下文中尝试获取被动回复标识。
-按钮点击事件使用互动 `d.id`；无法获取标识时按主动消息发送。
+按钮点击事件使用完整外层 `payload.id` 发送被动消息，不使用互动应答所需的 `d.id`；无法获取发信标识时按主动消息发送。
 当 QQ 群/单聊消息同时包含文字（含@）和图片时，框架会将整条消息转换为 Markdown 发送；纯文字、纯图片及频道消息仍沿用原有发送路径。Markdown 图片上传失败或图片超过素材接口的 10 MB 限制时，会记录降级日志并回退到原有图文发送流程。频道按原来的频道发送路径处理，不使用 `event_id`。
 接口返回包含 `active` 和 `data` 的结果字典；`active` 表示发送结果，错误信息位于 `data.error`。
 手动发送 Markdown 和按钮组件仍使用下面的 `create_markdown_message` 接口。
