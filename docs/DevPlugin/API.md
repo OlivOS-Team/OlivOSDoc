@@ -1265,7 +1265,7 @@ plugin_event.indeAPI.send_message(
 | event_id | ID | QQ 群/单聊被动回复使用的事件 ID，与 `reply_msg_id` 互斥 | None |
 
 QQ 群/单聊未显式传入 `reply_msg_id` 或 `event_id` 时，会从同一会话的事件上下文中尝试获取被动回复标识。
-按钮点击事件使用互动 `d.id`；无法获取标识时按主动消息发送。
+按钮点击事件使用完整外层 `payload.id` 发送被动消息，不使用互动应答所需的 `d.id`；无法获取发信标识时按主动消息发送。
 当 QQ 群/单聊消息同时包含文字（含@）和图片时，框架会将整条消息转换为 Markdown 发送；纯文字、纯图片及频道消息仍沿用原有发送路径。Markdown 图片上传失败或图片超过素材接口的 10 MB 限制时，会记录降级日志并回退到原有图文发送流程。频道按原来的频道发送路径处理，不使用 `event_id`。
 接口返回包含 `active` 和 `data` 的结果字典；`active` 表示发送结果，错误信息位于 `data.error`。
 手动发送 Markdown 和按钮组件仍使用下面的 `create_markdown_message` 接口。
@@ -1273,7 +1273,7 @@ QQ 群/单聊未显式传入 `reply_msg_id` 或 `event_id` 时，会从同一会
 
 ### 发送 Markdown 消息
 ```python
-plugin_event.indeAPI.create_markdown_message(chat_type, chat_id, markdown, msg_id=None, event_id=None, keyboard=None, quote_msg_id=None, force_verify_image_resource=None, local_images=None)
+plugin_event.indeAPI.create_markdown_message(chat_type, chat_id, markdown, msg_id=None, event_id=None, keyboard=None, quote_msg_id=None, force_verify_image_resource=None, local_images=None, force_active=False, image_sizes=None)
 ```
 用于发送 QQ 官方机器人 Markdown 消息，支持原生 Markdown 与模板 Markdown 两种形式
 
@@ -1295,15 +1295,18 @@ plugin_event.indeAPI.create_markdown_message(chat_type, chat_id, markdown, msg_i
 | quote_msg_id | ID | 需要引用回复的消息ID | None |
 | force_verify_image_resource | bool | 强制校验 Markdown 中的图片资源可用性，仅`qq_group`与`qq_private`支持 | None |
 | local_images | dict | 本地图片映射，键为 Markdown 中的图片名称，值为 OlivOS 图片资源路径；仅`qq_group`与`qq_private`支持 | None |
+| force_active | bool | 强制按主动消息发送，不可与`msg_id`或`event_id`同时传入 | False |
+| image_sizes | dict | 可选显示尺寸覆盖，键必须存在于`local_images`中，值为`(width, height)`正整数二元组或列表；未指定的图片沿用真实像素尺寸 | None |
 
-使用本地图片时，在原生 Markdown 的 `content` 中以 `{{名称}}` 标记插入位置，并在 `local_images` 中提供同名路径。框架读取图片尺寸、上传图片素材并将标记替换为带宽高的 QQ Markdown 图片引用。相对路径遵循 OlivOS 资源规则，从运行目录的 `data/images/` 下解析；也支持绝对路径以及框架支持的 `file://`、`base64://` 和 `data:` 资源。
+使用本地图片时，在原生 Markdown 的 `content` 中以 `{{名称}}` 标记插入位置，并在 `local_images` 中提供同名路径。框架读取图片尺寸、上传图片素材并将标记替换为带宽高的 QQ Markdown 图片引用；如需指定缩放后的显示宽高，可通过可选参数 `image_sizes` 覆盖对应图片的像素尺寸。相对路径遵循 OlivOS 资源规则，从运行目录的 `data/images/` 下解析；也支持绝对路径以及框架支持的 `file://`、`base64://` 和 `data:` 资源。
 
 ```python
 plugin_event.indeAPI.create_markdown_message(
     chat_type='qq_group',
     chat_id=plugin_event.data.group_id,
     markdown={'content': '# 今日结果\n\n{{封面}}'},
-    local_images={'封面': 'reports/today.png'}
+    local_images={'封面': 'reports/today.png'},
+    image_sizes={'封面': (300, 300)}
 )
 ```
 
@@ -1359,7 +1362,8 @@ OlivOS.qqGuildv2SDK.markdown_tag.cmd_input(text, show=None, reference=False)
 #### 行为说明
 - `markdown`必须提供`content`或`custom_template_id`其中之一，且二者互斥
 - `local_images`仅适用于原生 Markdown `content`；每个字典键都必须在内容中有对应的 `{{名称}}` 标记。单张图片最大 10 MB，支持 PNG、JPEG、GIF 和 WebP，文件扩展名必须与图片格式一致
-- 同一次发送中内容相同的本地图片只上传一次；Markdown 发送成功后立即删除临时素材。明确发送失败时清理素材；发送结果因超时或服务端错误无法确认时保留素材，避免已发送消息中的图片引用失效
+- `image_sizes`需配合`local_images`使用；每个键都必须存在于`local_images`中，值必须为正整数`(width, height)`二元组或二元列表，未传入或未指定的键默认沿用图片真实像素尺寸。若仅需自定义单次发送的展示尺寸，建议优先使用`local_images`配合`image_sizes`，由框架自动托管上传、重试与发送后清理
+- 同一次发送中内容相同的本地图片只上传一次；即使同一张图在`local_images`中绑定了多个名称并配置了不同`image_sizes`，也只占用一次上传与清理。Markdown 发送成功后立即删除临时素材；明确发送失败时清理素材；发送结果因超时或服务端错误无法确认时保留素材，避免已发送消息中的图片引用失效
 - 本地图片读取或上传失败、图片超过 10 MB，或 Markdown 请求收到明确拒绝响应时，框架会记录原因并将整条消息回退为原有图文发送；回退失败时返回发送失败，不会静默丢弃图片。网络超时或服务端错误导致发送结果不确定时不会重发，并保留临时素材
 - 当`chat_type`为`qq_group`或`qq_private`时，若未显式传入`msg_id`或`event_id`，框架会尝试从当前事件上下文中自动解析被动回复标识，失败后按主动消息发送
 - 当`chat_type`为`guild_channel`或`guild_private`时，框架会自动将消息内容与模板参数中的`<qqbot-at-user id="xx" />`转换为频道格式的`<@!xx>`，`<qqbot-at-everyone />`转换为`@everyone`；频道私聊中不允许@全员，对应标签会被移除
@@ -1398,6 +1402,121 @@ class Event(object):
 > 注：  
 > - 可通过`plugin_event.indeAPI.hasAPI('create_markdown_message')`判断当前平台是否支持该接口  
 > - 模板 Markdown 的模板ID与参数格式由 QQ 开放平台的模板内容决定
+
+<a id="qqguildv2-markdown-media-images"></a>
+
+### Markdown 图片素材管理
+```python
+plugin_event.indeAPI.upload_markdown_image(resource, flag_log=True, remote=False)
+plugin_event.indeAPI.delete_markdown_image(image_id, flag_log=True, remote=False)
+plugin_event.indeAPI.get_markdown_images(cursor=None, flag_log=True, remote=False)
+```
+用于在 QQ 官方机器人平台手动上传、查询与删除 Markdown 图片素材（对应官方 `/v2/media-images` 接口）。
+
+> 支持平台：QQ 官方机器人（`qqGuildv2_link`）
+>
+> 这三个接口位于`plugin_event.indeAPI`，非通用接口，可通过 `plugin_event.indeAPI.hasAPI('upload_markdown_image')`、`delete_markdown_image`、`get_markdown_images` 分别判断是否存在。
+>
+> 如仅需单次发送本地图片或控制显示宽高，请优先使用 `create_markdown_message` 的 `local_images` 与 `image_sizes` 参数（发送后自动清理临时素材）；仅在需要跨消息复用 `qqbot-media://` 链接或排查清理残留素材时再手动调用本组接口。
+
+#### 配额与生命周期
+- **数量上限**：单个机器人默认最多保留 **100 张**有效图片素材；超限时上传会失败并触发平台错误码 `40035007`（位于返回值的 `data.error_code`）
+- **单张限制**：单张图片不超过 **10 MB**，支持 PNG、JPEG、GIF 与 WebP，文件扩展名必须与图片实际格式一致
+- **任务与素材有效期**：内部预签名直传任务 4 小时内有效（三步申请、直传、完成与可重试故障的重试均由框架自动封装，插件无需直接处理）；已完成的图片素材按最后一次被消息引用起 **90 天滑动过期**
+- **成对清理原则**：通过 `upload_markdown_image` 手动上传的素材**不会**由框架自动删除，插件应与 `delete_markdown_image` 成对使用并在不再复用时主动释放；删除素材会立即释放配额并使对应 `qqbot-media://` 链接无法再用于新消息，但**不影响**已发送的历史消息
+- **配额排查**：遇到 `40035007` 配额上限，或自动发送因超时/服务端错误结果不确定而保留了临时素材时，可调用 `get_markdown_images` 分页查看有效素材并配合 `delete_markdown_image` 释放
+
+#### 上传图片素材（`upload_markdown_image`）
+| 参数 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| resource | str / PathLike | OlivOS 图片资源路径（`data/images/` 相对路径、绝对路径、`file://`、`base64://`、`data:` 或公网 `http(s)://` 链接） | - |
+| flag_log | bool | 是否记录接口调用日志 | True |
+| remote | bool | 远程调用占位参数；True 时返回 None，不执行上传 | False |
+
+返回值（`universal_result`）：
+
+| 字段 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| active | bool | 上传是否成功 | False |
+| data.image_id | str | 平台生成的素材 ID，用于后续删除 | None |
+| data.url | str | 可直接拼入 Markdown 的 `qqbot-media://` 图片链接 | None |
+| data.width | int | 图片解码后的真实像素宽度 | None |
+| data.height | int | 图片解码后的真实像素高度 | None |
+| data.http_status | int | 平台最后一次 HTTP 响应状态码；本地校验或读取失败时为 None | None |
+| data.error_code | int | 平台错误码（如配额满为 `40035007`）；成功或本地失败时为 None | None |
+| data.error | str | 失败时的错误原因；成功时为 None | None |
+
+#### 删除图片素材（`delete_markdown_image`）
+| 参数 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| image_id | str | 要删除的素材 ID（来自 `upload_markdown_image` 或 `get_markdown_images`） | - |
+| flag_log | bool | 是否记录接口调用日志 | True |
+| remote | bool | 远程调用占位参数；True 时返回 None，不执行删除 | False |
+
+返回值（`universal_result`）：
+
+| 字段 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| active | bool | 删除是否成功 | False |
+| data.image_id | str | 目标素材 ID | None |
+| data.http_status | int | HTTP 响应状态码 | None |
+| data.error_code | int | 平台错误码；成功或本地校验失败时为 None | None |
+| data.error | str | 失败时的错误原因；成功时为 None | None |
+| data.response | dict / str | 平台原始响应体 | None |
+
+#### 分页查询有效素材（`get_markdown_images`）
+| 参数 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| cursor | str | 分页游标；首页留空或传 `None`，翻页传入上一页返回的 `next_cursor` | None |
+| flag_log | bool | 是否记录接口调用日志 | True |
+| remote | bool | 远程调用占位参数；True 时返回 None，不发起查询 | False |
+
+返回值（`universal_result`）：
+
+| 字段 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| active | bool | 查询是否成功 | False |
+| data.images | list | 当前页的有效图片列表（按上传时间倒序），每项含 `image_id`、`url`、`file_name`、`preview_url`、`created_at`、`expires_at` 等字段 | [] |
+| data.next_cursor | str | 下一页游标；为空字符串 `""` 时表示已到末页 | "" |
+| data.total | int | 平台返回的当前有效素材总数；未返回时为 None | None |
+| data.http_status | int | HTTP 响应状态码 | None |
+| data.error_code | int | 平台错误码；成功或本地校验失败时为 None | None |
+| data.error | str | 失败时的错误原因；成功时为 None | None |
+| data.response | dict / str | 平台原始响应体 | None |
+
+> 注：`images` 中的 `preview_url` 为短时效外网预览链接，仅供临时自查预览，切勿持久化存储。
+
+#### 举例
+```python
+#main.py
+class Event(object):
+    def group_message(plugin_event, Proc):
+        if (
+            plugin_event.platform['sdk'] == 'qqGuildv2_link'
+            and plugin_event.indeAPI.hasAPI('upload_markdown_image')
+        ):
+            uploaded = plugin_event.indeAPI.upload_markdown_image('reports/cover.png')
+            if not uploaded['active']:
+                # 触达 100 张配额上限（40035007）时可先分页查素材再清理
+                if uploaded['data'].get('error_code') == 40035007:
+                    listing = plugin_event.indeAPI.get_markdown_images()
+                    Proc.log(3, '素材配额已满，当前总数: %s' % listing['data'].get('total'))
+                return
+            img = uploaded['data']
+            send_res = None
+            try:
+                content = '# 封面\n\n![封面 #300px #300px](%s)' % img['url']
+                send_res = plugin_event.indeAPI.create_markdown_message(
+                    chat_type='qq_group',
+                    chat_id=plugin_event.data.group_id,
+                    markdown={'content': content},
+                    msg_id=plugin_event.data.message_id
+                )
+            finally:
+                # 仅用于一次性发送且确认不再复用时，释放素材配额
+                if send_res and send_res.get('active'):
+                    plugin_event.indeAPI.delete_markdown_image(img['image_id'])
+```
 
 <a id="qqguildv2-create-card-message"></a>
 

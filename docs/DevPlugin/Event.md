@@ -237,11 +237,11 @@ QQ 官方机器人（`qqGuildv2_link`）的回调按钮（按钮 `action.type=1`
 | chat_type | `qq_group`、`qq_private` 或 `guild_channel`；未知场景为 None |
 | chat_id | 对应发送目标的索引；未知场景为 None |
 | interaction_id | 官方事件体 `d.id`，用于互动应答 |
-| event_id | 同 `interaction_id`，供 QQ 群/单聊的被动消息发送使用 |
+| event_id | QQ 群/单聊被动发送用的完整外层 `payload.id`，保留平台原前缀；缺失时为 None。频道保留事件体 `d.id`，不用于群/单聊发信 |
 | qq_auto_ack | True 表示框架已接受自动应答任务，不保证请求最终发出或成功；False 表示队列已满或线程启动失败，任务未被接受 |
 | qq_event_type | `INTERACTION_CREATE` |
 | qq_event_data | 完整官方事件体 `d`；其他官方顶层字段另有 `qq_` 前缀入口 |
-| qq_payload_id | 外层事件包的 id，可能带事件名前缀，应答时不要使用它 |
+| qq_payload_id | 外层事件包的 `id`；可用于 QQ 群/单聊被动发信，不可用于互动应答 |
 
 未提供的字段保持 None。插件应先核对按钮标识和业务数据，再执行相应操作。
 此事件不含 `message`，不受插件 `message_mode` 影响，仍遵循插件平台过滤、优先级和 `set_block()`。
@@ -262,7 +262,7 @@ class Event(object):
         )
 ```
 
-QQ 群聊和单聊在同一会话发送时会自动使用互动 `d.id` 作为被动发送标识；
+QQ 群聊和单聊在同一会话发送时会自动使用完整外层 `payload.id` 作为被动发送标识；
 频道按原来的频道发送路径处理。通用 `reply()` 尚未支持此事件。
 使用自定义 intents 的账号需要订阅 `INTERACTION (1 << 26)`；普通账号模型已默认订阅。
 官方载荷与应答要求见 [互动事件](https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/interaction_create.html)
