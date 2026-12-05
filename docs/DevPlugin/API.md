@@ -1300,7 +1300,7 @@ plugin_event.indeAPI.create_markdown_message(chat_type, chat_id, markdown, msg_i
 
 使用本地图片时，在原生 Markdown 的 `content` 中以 `{{名称}}` 标记插入位置，并在 `local_images` 中提供同名路径。框架读取图片尺寸、上传图片素材并将标记替换为带宽高的 QQ Markdown 图片引用；如需指定缩放后的显示宽高，可通过可选参数 `image_sizes` 覆盖对应图片的像素尺寸。相对路径遵循 OlivOS 资源规则，从运行目录的 `data/images/` 下解析；也支持绝对路径以及框架支持的 `file://`、`base64://` 和 `data:` 资源。
 
-显示尺寸的优先级为：显式 `image_sizes` > 消息段的 `width`/`height` > 原图像素。消息段尺寸用于 QQ 群/私聊图文混排自动转换的 Markdown，语法见[图片](Message.md#图片)；本接口的 `local_images` 仍为图片名称到资源路径的映射，接口不变。`image_sizes` 的每个值仍必须为完整的正整数二元 `tuple`/`list`，不能只提供一边；消息段的单边补齐与非法值忽略规则不适用于 `image_sizes`。
+显示尺寸有两个互相独立的来源，分别属于两条发送路径，不会在同一次调用里同时出现：直接调用本接口时，用 `image_sizes` 指定，未指定的图片按原图像素；通过 `reply` / `send` 发送含图片段的消息、由框架自动转换为 QQ 群/私聊 Markdown 图文混排时，用图片段的 `width`/`height` 指定，语法见[图片](Message.md#图片)。本接口的 `local_images` 仍为图片名称到资源路径的映射，不接受消息段。`image_sizes` 的每个值仍必须为完整的正整数二元 `tuple`/`list`，不能只提供一边；图片段的单边补齐与非法值忽略规则不适用于 `image_sizes`。
 
 ```python
 plugin_event.indeAPI.create_markdown_message(
