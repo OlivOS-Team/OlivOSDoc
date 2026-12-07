@@ -186,6 +186,10 @@ Type : `image`
 | `cache` | `0` `1`         | 只在通过网络 URL 发送时有效, 表示是否使用已缓存的文件, 默认 `1` |
 | `id`    | -               | 发送秀图时的特效id, 默认为40000                                 |
 | `c`     | `2` `3`         | 通过网络下载图片时的线程数, 默认单线程. (在资源不支持并发时会自动处理)|
+| `width` | 正整数（`>= 1`），无上限 | 显示宽度，单位 px，仅 QQ 官方 `qqGuildv2` 群/私聊 Markdown 图文混排生效 |
+| `height` | 正整数（`>= 1`），无上限 | 显示高度，单位 px，仅 QQ 官方 `qqGuildv2` 群/私聊 Markdown 图文混排生效 |
+
+`width`、`height` 为可选显示尺寸。不填写时使用原图像素尺寸；仅给出一边时，另一边按原图比例补齐，最小为 1 px；两边都给出合法值时按填写值显示，不强制保持比例。两个参数独立校验：非法的那一边会被忽略，另一边仍正常生效；每张图片有非法值时记录一条 WARN 日志，发送不会因此失败。上传时仍使用原图，不进行缩放；普通图片、频道消息及降级发送路径均不使用这两个参数。
 
 可用的特效ID:
 
@@ -220,6 +224,29 @@ Type : `image`
 - Base64 编码，例如 `base64://iVBORw0KGgoAAAANSUhEUgAAABQAAAAVCAIAAADJt1n/AAAAKElEQVQ4EWPk5+RmIBcwkasRpG9UM4mhNxpgowFGMARGEwnBIEJVAAAdBgBNAZf+QAAAAABJRU5ErkJggg==`
 
 示例: `[OP:image,file=http://baidu.com/1.jpg,type=show,id=40004]`
+
+图文混排显示尺寸示例:
+
+CQ 码（`old_string`）:
+
+```
+示例图片：[CQ:image,file=images/a.png,width=300,height=200]
+```
+
+OP 码（`olivos_string`）:
+
+```
+示例图片：[OP:image,file=images/a.png,width=300,height=200]
+```
+
+PARA 消息段（`olivos_para`）:
+
+```python
+message = [
+    OlivOS.messageAPI.PARA.text('示例图片：'),
+    OlivOS.messageAPI.PARA.image('images/a.png', width=160)
+]
+```
 
 ### 回复
 
