@@ -5,14 +5,14 @@
 此案例现在已经内置在[插件模板](https://github.com/OlivOS-Team/OlivOSPluginTemplate)中，如果你没有什么额外想法，可以直接使用
 
 ### 在现版本的OlivOS中如何主动发消息
-首先，OlivOS目前的接口调用需要基于 [OlivOS.API.Event](https://github.com/OlivOS-Team/OlivOS/blob/0d69a9ca63fa7130227891b447885819dc845a01/OlivOS/API.py#L89) 这个类来进行调用，形如你可以在文档中看到的那样：  
+首先，OlivOS目前的接口调用需要基于 [OlivOS.API.Event](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/core/core/API.py) 这个类来进行调用，形如你可以在文档中看到的那样：  
 ```python
 plugin_event.send(send_type, target_id, message)
 ```
 这个类的构造通常由收消息的前置组件所提供的`sdk_event`和插件托盘进程的`日志函数`共同完成，这意味着你需要首先去获得它们。  
 
 #### 日志函数
-`日志函数`由插件托盘进程提供，它几乎在每个[框架事件](/OlivOS_DevDoc_Event)中都会被作为[入参](/OlivOS_DevDoc_Event)提供。
+`日志函数`由插件托盘进程提供，它几乎在每个[框架事件](Event.md)中都会被作为[入参](Event.md)提供。  
 以如下事件举例
 ```python
 class Event(object):
@@ -27,9 +27,9 @@ Proc.log(log_level, log_message, log_segment = [])
 当你不需要直接使用它时，你不需要知道这些参数的意义是什么。
 
 #### sdk_event
-`sdk_event`是一类直接来自前置协议端的事件封包，其本质是一类由sdk自行定义的类，在插件托盘的 [OlivOS.API.Event](https://github.com/OlivOS-Team/OlivOS/blob/0d69a9ca63fa7130227891b447885819dc845a01/OlivOS/API.py#L89) 构造时，需要传入这些事件，并根据这些类的类型去调用对应的sdk自行实现并提供给OlivOS的插件事件组装函数，在这个过程中，`sdk_event`中包含的各类信息（事件本身的消息，本机的账号信息等）都会被统一转换为OlivOS插件所能接受的事件类型。  
+`sdk_event`是一类直接来自前置协议端的事件封包，其本质是一类由sdk自行定义的类，在插件托盘的 [OlivOS.API.Event](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/core/core/API.py) 构造时，需要传入这些事件，并根据这些类的类型去调用对应的sdk自行实现并提供给OlivOS的插件事件组装函数，在这个过程中，`sdk_event`中包含的各类信息（事件本身的消息，本机的账号信息等）都会被统一转换为OlivOS插件所能接受的事件类型。  
 
-而在主动调用的场景下，就需要自行基于`账号信息`生成一个虚假的`sdk_event`，并以此构造一个能用于OlivOS插件接口调用的插件事件。OlivOS已经内置了一个这样的专门用于这种场景的虚假`sdk_event`，它就是 [OlivOS.contentAPI.fake_sdk_event](https://github.com/OlivOS-Team/OlivOS/blob/0d69a9ca63fa7130227891b447885819dc845a01/OlivOS/contentAPI.py#L213) ，其构造需要提供一个`账号信息`，其类型为 [OlivOS.API.bot_info_T](https://github.com/OlivOS-Team/OlivOS/blob/0d69a9ca63fa7130227891b447885819dc845a01/OlivOS/API.py#L44) ，这个结构体在`Proc.Proc_data['bot_info_dict']`的字典中存储，其key为每个账号对应的hash。  
+而在主动调用的场景下，就需要自行基于`账号信息`生成一个虚假的`sdk_event`，并以此构造一个能用于OlivOS插件接口调用的插件事件。OlivOS已经内置了一个这样的专门用于这种场景的虚假`sdk_event`，它就是 [OlivOS.contentAPI.fake_sdk_event](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/core/core/contentAPI.py) ，其构造需要提供一个`账号信息`，其类型为 [OlivOS.API.bot_info_T](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/core/core/API.py) ，这个结构体在`Proc.Proc_data['bot_info_dict']`的字典中存储，其key为每个账号对应的hash。  
 
 例如，假设你的账号的hash为`3cfede0d58a99a0fe71846310e9cac47`，那么可以有如下代码  
 ```python

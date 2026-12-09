@@ -10,6 +10,8 @@ OlivOS 中插件所能收到的消息格式取决于插件开发者在 `app.json
 | `olivos_string` | OlivOS 字符串消息，适合侧重文本消息的轻量消息处理 |
 | `olivos_para` | OlivOS 消息段格式，适合需要处理复杂多模消息的场景 |
 
+平台内部还会使用 `obv12_para`、`milky_para_rx`、`milky_para_tx` 等模式；插件通常只需在 `app.json` 中选择上表中的一种。
+
 ### CQ 码 - old_string
 
 > CoolQ / 酷Q 是一款在QQ机器人爱好者中拥有很高知名度的第三方机器人框架，曾一度是该领域的常用工具。它于 2020年8月停止运营，目前已经无法使用。
@@ -98,7 +100,7 @@ OlivOS 消息段是 OlivOS 内部用于消息格式转换以及交换的复杂�
 以上消息最终将被渲染为
 > @仑质 哼哼哼啊啊啊啊啊啊
 
-> ![张口闭眼男.gif](img/senpai.png)
+> ![示例图片](img/senpai.png)
 
 
 ### 转义
@@ -116,6 +118,25 @@ OP 码和 CQ 码由字符 `[` 起始, 以 `]` 结束, 并且以 `,` 分割各个
 ## 消息类型
 
 下面列出了现在存在的消息类型，由于OP 码和 CQ 码只存在细微差别，所以下面只在存在区别时单独列出 CQ 码
+
+### 文本
+
+Type: `text`
+
+OlivOS 消息段中的纯文本部分。CQ/OP 字符串没有独立的 `text` 标签，裸文本即对应此段。
+
+```json
+{
+    "type": "text",
+    "data": {
+        "text": "哼哼哼啊啊啊啊啊啊"
+    }
+}
+```
+
+| 参数名 | 收 | 发 | 可能的值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `text` | ✓ | ✓ | 字符串 | 文本内容 |
 
 ### @某人
 
@@ -143,8 +164,8 @@ OP 码和 CQ 码由字符 `[` 起始, 以 `]` 结束, 并且以 `,` 分割各个
 
 | 参数名 | 收 | 发 | 可能的值 | 说明 |
 | --- | --- | --- | --- | --- |
-| `qq` | ✓ | ✓ | QQ 号、`all` | @的 QQ 号, `all` 表示全体成员 |
-| `name` | | ✓ | 字符串 | 当在群中找不到此QQ号的名称时才会生效 |
+| `id` | ✓ | ✓ | QQ 号、`all` | @的 QQ 号, `all` 表示全体成员；CQ 码中写作 `qq` |
+| `name` | ✓ | ✓ | 字符串 | 显示名称；发送时用于指定，接收时部分适配器会补全 |
 
 ### QQ 表情
 
@@ -169,6 +190,38 @@ Type: `face`
 | --- | --- | --- | --- | --- |
 | `id` | ✓ | ✓ | - | QQ 表情 ID |
 
+### 表情包
+
+Type: `mface`
+
+QQ 表情包 / 魔法表情段。qqGuildv2 与部分 OneBot 实现会在接收时产生此段；发送支持取决于协议端。
+
+```json
+{
+    "type": "mface",
+    "data": {
+        "emoji_package_id": "1",
+        "emoji_id": "2",
+        "key": "",
+        "summary": "表情",
+        "url": "https://example.com/emoji.png"
+    }
+}
+```
+
+| 参数名 | 收 | 发 | 可能的值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `emoji_package_id` | ✓ | ✓ | - | 表情包 ID |
+| `emoji_id` | ✓ | ✓ | - | 表情 ID |
+| `key` | ✓ | ✓ | - | 表情 key |
+| `summary` | ✓ | ✓ | - | 表情描述 |
+| `url` | ✓ | ✓ | - | 表情图片 URL |
+| `face_type` | ✓ | ✓ | - | 表情类型（平台扩展） |
+| `face_id` | ✓ | ✓ | - | 表情 ID（平台扩展） |
+| `ext` | ✓ | ✓ | - | 平台扩展数据 |
+
+<a id="message-image"></a>
+
 ### 图片
 
 Type : `image`
@@ -190,6 +243,8 @@ Type : `image`
 | `height` | 正整数（`>= 1`），无上限 | 显示高度，单位 px，仅 QQ 官方 `qqGuildv2` 群/私聊 Markdown 图文混排生效 |
 
 `width`、`height` 为可选显示尺寸。不填写时使用原图像素尺寸；仅给出一边时，另一边按原图比例补齐，最小为 1 px；两边都给出合法值时按填写值显示，不强制保持比例。两个参数独立校验：非法的那一边会被忽略，另一边仍正常生效；每张图片有非法值时记录一条 WARN 日志，发送不会因此失败。上传时仍使用原图，不进行缩放；普通图片、频道消息及降级发送路径均不使用这两个参数。
+
+`subType`、`id`、`c` 只出现在 CQ/OP 字符串中；`OlivOS.messageAPI.PARA.image` 构造器接受 `file`、`type`、`url`、`cache`、`proxy`、`timeout`、`width`、`height`，不接受这三个字段。
 
 可用的特效ID:
 
@@ -264,6 +319,8 @@ Type : `reply`
 | `time`   | int64  | 自定义回复时的时间, 格式为Unix时间 |
 | `seq` | int64  | 起始消息序号, 可通过 `get_msg` 获得 |
 
+`text`、`qq`、`time`、`seq` 是 OneBot 自定义回复字段；OlivOS 的 CQ/OP 解析器只读取 `id`，其余字段不会写入消息段。
+
 示例: 
 ```
 [OP:reply,id=123456]
@@ -298,7 +355,9 @@ Type : `reply`
 | `proxy` |  | ✓ | `0` `1` | 只在通过网络 URL 发送时有效, 表示是否通过代理下载文件 ( 需通过环境变量或配置文件配置代理 ) , 默认 `1` |
 | `timeout` |  | ✓ | - | 只在通过网络 URL 发送时有效, 单位秒, 表示下载网络文件的超时时间 , 默认不超时|
 
-[1] 发送时, `file` 参数除了支持使用收到的语音文件名直接发送外, 还支持其它形式, 参考 [图片](#_6)。
+[1] 发送时, `file` 参数除了支持使用收到的语音文件名直接发送外, 还支持其它形式, 参考 [图片](#message-image)。
+
+`magic`、`cache`、`proxy`、`timeout` 由 `PARA.record` 构造器接受；CQ/OP 字符串解析时只读取 `file` 和 `url`。
 
 ### 短视频
 
@@ -321,6 +380,8 @@ Type : `reply`
 | `file`  | string | -       | 视频地址, 支持http和file发送                    |
 | `cover` | string | -       | 视频封面, 支持http, file和base64发送, 格式必须为jpg  |
 | `c`     | int    | `2` `3` | 通过网络下载视频时的线程数, 默认单线程. (在资源不支持并发时会自动处理) |
+
+`cover`、`c` 只出现在 CQ 字符串中；`PARA.video` 构造器接受 `file`、`url`、`cache`、`proxy`、`timeout`。
 
 ### 文件
 
@@ -392,7 +453,7 @@ Type : `reply`
 [OP:dice]
 ```
 
-### 窗口抖动（戳一戳） <Badge text="发"/>
+### 窗口抖动（戳一戳） （发）
 
 ```json
 {
@@ -405,7 +466,7 @@ Type : `reply`
 [OP:shake]
 ```
 
-### 匿名发消息 <Badge text="发"/>
+### 匿名发消息 （发）
 
 ```json
 {
@@ -421,6 +482,8 @@ Type : `reply`
 | 参数名 | 收 | 发 | 可能的值 | 说明 |
 | --- | --- | --- | --- | --- |
 | `ignore` |  | ✓ | `0` `1` | 可选, 表示无法匿名时是否继续发送 |
+
+`ignore` 不写入消息段；`PARA.anonymous` 没有 data 字段。
 
 ### 链接分享
 
@@ -480,7 +543,7 @@ Type : `reply`
 | `title` | ✓ | ✓ | - | 发送时可选, 标题 |
 | `content` | ✓ | ✓ | - | 发送时可选, 内容描述 |
 
-### 音乐分享 <Badge text="发"/>
+### 音乐分享 （发）
 
 ```json
 {
@@ -501,7 +564,7 @@ Type : `reply`
 | `type` |  | ✓ | `qq` `163` `xm` | 分别表示使用 QQ 音乐、网易云音乐、虾米音乐 |
 | `id` |  | ✓ | - | 歌曲 ID |
 
-### 音乐自定义分享 <Badge text="发"/>
+### 音乐自定义分享 （发）
 
 ```json
 {
@@ -528,7 +591,7 @@ Type : `reply`
 | `content` |  | ✓ | - | 发送时可选, 内容描述 |
 | `image` |  | ✓ | - | 发送时可选, 图片 URL |
 
-### 红包 <Badge text="收"/>
+### 红包 （收）
 
 Type: `redbag`
 
@@ -538,9 +601,11 @@ Type: `redbag`
 | ------- | ------ | ----------- |
 | `title` | string | 祝福语/口令 |
 
+OlivOS 核心没有对应的 `PARA` 类；CQ/OP 解析到该类型时会整段退化为文本。
+
 示例: `[OP:redbag,title=恭喜发财]`
 
-### 戳一戳 <Badge text="发"/>
+### 戳一戳 （发）
 
 Type: `poke`
 
@@ -550,11 +615,11 @@ Type: `poke`
 
 | 参数名 | 类型  | 说明         |
 | ------ | ----- | ------------ |
-| `qq`   | int64 | 需要戳的成员 |
+| `id`   | int64 | 需要戳的成员；CQ 码中写作 `qq` |
 
-示例: `[OP:poke,qq=123456]`
+示例: `[OP:poke,id=123456]`
 
-### 礼物 <Badge text="发"/>
+### 礼物 （发）
 
 Type: `gift`
 
@@ -586,9 +651,11 @@ Type: `gift`
 | 12   | 我超忙的   |
 | 13   | 爱心口罩   |
 
+OlivOS 核心没有对应的 `PARA` 类；CQ/OP 解析到该类型时会整段退化为文本。
+
 示例: `[OP:gift,qq=123456,id=8]`
 
-### 合并转发 <Badge text="收"/>
+### 合并转发 （收）
 
 Type: `forward`
 
@@ -600,7 +667,7 @@ Type: `forward`
 
 示例: `[OP:forward,id=xxxx]`
 
-### 合并转发消息节点 <Badge text="发"/>
+### 合并转发消息节点 （发）
 
 Type: `node`
 
@@ -616,11 +683,13 @@ Type: `node`
 
 特殊说明: **此接口支持较为复杂，目前 OlivOS 没有进行剥离平台特征的处理，且需要使用单独的API `send_group_forward_msg` 发送, 并且由于消息段较为复杂, 仅支持Array形式入参。 如果引用消息和自定义消息同时出现, 实际查看顺序将取消息段顺序.  另外按 [Onebot v11](https://github.com/botuniverse/onebot-11/blob/master/message/array.md) 文档说明, `data` 应全为字符串, 但由于需要接收`message` 类型的消息, 所以 *仅限此Type的content字段* 支持Array套娃**
 
+本节的 `node` 数组用于 `send_group_forward_msg` / `send_private_forward_msg`，不是 CQ/OP 字符串可解析的普通消息段；CQ/OP 中的 `node` 会退化为文本。OlivOS 内部 `PARA.node` 的字段为 `id`、`user_id`、`nickname`、`content`。
+
 示例:
 
 直接引用消息合并转发:
 
-````json
+```json
 [
 	{
 		"type": "node",
@@ -635,11 +704,11 @@ Type: `node`
 		}
 	}
 ]
-````
+```
 
 自定义消息合并转发:
 
-````json
+```json
 [
 	{
 		"type": "node",
@@ -665,11 +734,11 @@ Type: `node`
 		}
 	}
 ]
-````
+```
 
 引用自定义混合合并转发:
 
-````json
+```json
 [
     {
         "type": "node",
@@ -688,7 +757,7 @@ Type: `node`
         }
     }
 ]
-````
+```
 
 ### XML 消息
 
@@ -765,12 +834,12 @@ json中的字符串需要进行转义 :
 否则无法正确得到解析
 
 示例 json 的 CQ 码 : 
-```test
+```text
 [OP:json,data={"app":"com.tencent.miniapp"&#44;"desc":""&#44;"view":"notification"&#44;"ver":"0.0.0.1"&#44;"prompt":"&#91;应用&#93;"&#44;"appID":""&#44;"sourceName":""&#44;"actionData":""&#44;"actionData_A":""&#44;"sourceUrl":""&#44;"meta":{"notification":{"appInfo":{"appName":"全国疫情数据统计"&#44;"appType":4&#44;"appid":1109659848&#44;"iconUrl":"http:\/\/gchat.qpic.cn\/gchatpic_new\/719328335\/-2010394141-6383A777BEB79B70B31CE250142D740F\/0"}&#44;"data":&#91;{"title":"确诊"&#44;"value":"80932"}&#44;{"title":"今日确诊"&#44;"value":"28"}&#44;{"title":"疑似"&#44;"value":"72"}&#44;{"title":"今日疑似"&#44;"value":"5"}&#44;{"title":"治愈"&#44;"value":"60197"}&#44;{"title":"今日治愈"&#44;"value":"1513"}&#44;{"title":"死亡"&#44;"value":"3140"}&#44;{"title":"今**亡"&#44;"value":"17"}&#93;&#44;"title":"中国加油, 武汉加油"&#44;"button":&#91;{"name":"病毒 : SARS-CoV-2, 其导致疾病命名 COVID-19"&#44;"action":""}&#44;{"name":"传染源 : 新冠肺炎的患者。无症状感染者也可能成为传染源。"&#44;"action":""}&#93;&#44;"emphasis_keyword":""}}&#44;"text":""&#44;"sourceAd":""}]
 ```
 
 
-### cardimage <Badge text="发"/>
+### cardimage （发）
 一种xml的图片消息（装逼大图）
 
 Type: `cardimage`
@@ -788,12 +857,14 @@ Type: `cardimage`
 | `icon`      | string | 分享来源的icon图标url, 可以留空       |
 
 
+OlivOS 核心没有对应的 `PARA` 类；CQ/OP 解析到该类型时会整段退化为文本。
+
 示例cardimage 的cq码 : 
-```test
+```text
 [OP:cardimage,file=https://i.pixiv.cat/img-master/img/2020/03/25/00/00/08/80334602_p0_master1200.jpg]
 ```
 
-### 文本转语音 <Badge text="发"/>
+### 文本转语音 （发）
 
 Type: `tts`
 
@@ -804,5 +875,7 @@ Type: `tts`
 | 参数名 | 类型   | 说明 |
 | ------ | ------ | ---- |
 | `text` | string | 内容 |
+
+OlivOS 核心没有对应的 `PARA` 类；CQ/OP 解析到该类型时会整段退化为文本。
 
 示例: `[OP:tts,text=这是一条测试消息]`

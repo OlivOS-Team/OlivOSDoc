@@ -43,4 +43,4 @@ build-backend = "setuptools.build_meta"
 # 项目URLs
 [project.urls]
 Repository = "https://github.com/OlivOS-Team/OlivOS"
-Documentation = "https://docs.olivos.run"
+Documentation = "https://doc.olivos.wiki"
