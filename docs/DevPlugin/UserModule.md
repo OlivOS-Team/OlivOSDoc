@@ -7,6 +7,7 @@
 | 名称 | 文件名 | 主导作者 | 大致功能 |
 | --- | --- | --- | --- |
 | 用户配置数据库 | [UserConfDB.py](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/userModule/UserConfDB.py) | [raininboat](https://github.com/raininboat) | 用户配置文件数据库 |
+| Jyunko 用户配置 | [JyunkoUserConf.py](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/userModule/JyunkoUserConf.py) | 简律纯 | 基于 pickle 的用户/群配置 |
 | IO流包 | [IOStream.py](https://github.com/OlivOS-Team/OlivOS/blob/main/OlivOS/userModule/IOStream.py) | [Dr.Amber](https://github.com/Amber-Keter) | 通过io流形式处理消息 |
 
 ---
@@ -14,6 +15,7 @@
 ## 用户配置数据库
 `UserConfDB` 是一个简易的插件级别配置数据库，一方面可以用于各种轻量级插件的配置信息直接存取；另一方面，在专用命名空间 unity 中，可以方便的实现各个插件之间的配置互通。
 
+数据库文件固定为 `./plugin/conf/UserConfAll.db`，由核心在插件加载时以 `Proc.database` 暴露。
 
 ### 主要特点
  - 基于手动传入 namespace 进行变量命名空间管理，当 namespace 为当前插件自身名称时，存储的变量名称不用担心和其他插件的重名，可作为私有配置使用
@@ -22,13 +24,34 @@
 
 **注意**：这个数据库是设计为适合`每次`存取`单个用户/群组`的`一个配置项`，如在某个群聊中该插件是否打开、某个用户是否具有某种权限等。但是如果是每次需要存取一大堆数据（比如抽卡记录、人物卡信息），虽然理论上可以通过存储为json等形式实现，但是会造成大量频繁io写入，故建议还是插件自己独立实现存取过程。
 
+<a id="database-api"></a>
+
 ### 数据库接口
-数据库依托于 `插件托盘` 运行，具体接口如下
+数据库依托于 `插件托盘` 运行（`Proc.database`），具体接口如下。
+
+#### 通用注意事项
+ - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
+
+    否则此处应当填写当前插件 `app.json` 中的命名空间
+ - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
+ - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
+
+    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
+
+#### 底层接口
+`get_config` / `set_config` 是最基础的读写接口，其他高层接口都由它们组合而成：
+
+```python
+value = Proc.database.get_config(namespace, key, basic_hashed=None, default_value=None, pkl=False)
+Proc.database.set_config(namespace, key, value, basic_hashed=None, pkl=False)
+```
+
+`basic_hashed` 为经过 sha1 处理的基本用户信息；用户哈希使用 `OlivOS.userModule.UserConfDB.get_user_hash(platform, user_id)`，群组哈希使用 `get_group_hash(platform, group_id, host_id=None)`。
 
 #### get_user_config | 读取对应用户配置项
-~~~python
+```python
 conf =  Proc.database.get_user_config(namespace, key, platform, user_id, default_value=None, pkl=False)
-~~~
+```
 用于获取某个用户的某项配置
 
 ##### 传入参数
@@ -41,24 +64,14 @@ conf =  Proc.database.get_user_config(namespace, key, platform, user_id, default
 | default_value | Any | 当该配置项不存在时的默认返回值 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
-
 ##### 返回值
 当数据库中**存在**该配置项时，返回对应配置项内容（原类型），如果**不存在**则返回 `default_value` 中的值
 
 
-
 #### get_group_config | 读取对应群组配置项
-~~~python
+```python
 conf = Proc.database.get_group_config(namespace, key, platform, group_id, host_id, default_value=None, pkl=False)
-~~~
+```
 用于获取某个群聊的某项配置
 
 ##### 传入参数
@@ -67,28 +80,20 @@ conf = Proc.database.get_group_config(namespace, key, platform, group_id, host_i
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
 | platform | str | 群组所在平台名称 | - |
-| user_id | str \| int | 群组 ID | - |
+| group_id | str \| int | 群组 ID | - |
 | host_id | None\|str \| int | 群组更多层级 | None |
 | default_value | Any | 当该配置项不存在时的默认返回值 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - 如果所在平台有多个层级，则填入 `host_id`，默认为 `None`
+如果所在平台有多个层级，则填入 `host_id`，默认为 `None`。
 
 ##### 返回值
 当数据库中**存在**该配置项时，返回对应配置项内容（原类型），如果**不存在**则返回 `default_value` 中的值
 
 #### get_basic_config | 读取插件自身配置项
-~~~python
+```python
 conf =  Proc.database.get_basic_config(namespace, key, default_value=None, pkl=False)
-~~~
+```
 用于获取插件自身的配置项，即与群组用户均无关的全局配置（如插件配置信息的版本控制）
 
 ##### 传入参数
@@ -99,23 +104,14 @@ conf =  Proc.database.get_basic_config(namespace, key, default_value=None, pkl=F
 | default_value | Any | 当该配置项不存在时的默认返回值 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
-
 ##### 返回值
 当数据库中**存在**该配置项时，返回对应配置项内容（原类型），如果**不存在**则返回 `default_value` 中的值
 
 
 #### get_user_config_from_event | 读取消息事件对应用户的配置项
-~~~python
+```python
 conf =  Proc.database.get_user_config_from_event(namespace, key, plugin_event, default_value=None, pkl=False)
-~~~
+```
 读取消息事件对应用户的某项配置
 
 ##### 传入参数
@@ -127,25 +123,16 @@ conf =  Proc.database.get_user_config_from_event(namespace, key, plugin_event, d
 | default_value | Any | 当该配置项不存在时的默认返回值 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - `plugin_event` 中直接传入插件被调用时的 `plugin_event`
+`plugin_event` 中直接传入插件被调用时的 `plugin_event`。
 
 ##### 返回值
 当数据库中**存在**该配置项时，返回对应配置项内容（原类型），如果**不存在**则返回 `default_value` 中的值
 
 
-
 #### get_group_config_from_event | 读取消息事件对应群组的配置项
-~~~python
+```python
 conf = Proc.database.get_group_config_from_event(namespace, key, plugin_event, default_value=None, pkl=False)
-~~~
+```
 用于获取消息事件对应群组的某项配置
 
 ##### 传入参数
@@ -157,25 +144,16 @@ conf = Proc.database.get_group_config_from_event(namespace, key, plugin_event, d
 | default_value | Any | 当该配置项不存在时的默认返回值 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - `plugin_event` 中直接传入插件被调用时的 `plugin_event`
+`plugin_event` 中直接传入插件被调用时的 `plugin_event`。
 
 ##### 返回值
 当数据库中**存在**该配置项时，返回对应配置项内容（原类型），如果**不存在**则返回 `default_value` 中的值
 
 
 #### set_user_config | 设置对应用户配置项
-~~~python
-
+```python
 conf = Proc.database.set_user_config(namespace, key, value, platform, user_id, pkl=False)
-~~~
+```
 用于设置某个用户的某项配置
 
 ##### 传入参数
@@ -183,28 +161,19 @@ conf = Proc.database.set_user_config(namespace, key, value, platform, user_id, p
 | --- | --- | --- | --- |
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
-| value | str | 具体存储的配置项名称 | - |
+| value | Any | 具体存储的配置项值 | - |
 | platform | str | 用户所在平台名称 | - |
 | user_id | str \| int | 用户 ID | - |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
-
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
 
 ##### 返回值
 目前恒为 `True`
 
 
 #### set_group_config | 设置对应群组配置项
-~~~python
+```python
 conf = Proc.database.set_group_config(namespace, key, value, platform, group_id, host_id, pkl=False)
-~~~
+```
 用于设置某个群聊的某项配置
 
 ##### 传入参数
@@ -212,31 +181,23 @@ conf = Proc.database.set_group_config(namespace, key, value, platform, group_id,
 | --- | --- | --- | --- |
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
-| value | str | 具体存储的配置项名称 | - |
+| value | Any | 具体存储的配置项值 | - |
 | platform | str | 群聊所在平台名称 | - |
 | group_id | str \| int | 群组 ID | - |
 | host_id | None\|str \| int | 群组更多层级 | None |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - 如果所在平台有多个层级，则填入 `host_id`，默认为 `None`
+如果所在平台有多个层级，则填入 `host_id`，默认为 `None`。
 
 ##### 返回值
 目前恒为 `True`
 
 
 
-#### set_basic_config | 读取插件自身配置项
-~~~python
+#### set_basic_config | 设置插件自身配置项
+```python
 conf = Proc.database.set_basic_config(namespace, key, value, pkl=False)
-~~~
+```
 用于设置插件自身的配置项，即与群组用户均无关的全局配置（如插件配置信息的版本控制）
 
 ##### 传入参数
@@ -244,17 +205,8 @@ conf = Proc.database.set_basic_config(namespace, key, value, pkl=False)
 | --- | --- | --- | --- |
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
-| value | str | 具体存储的配置项名称 | - |
+| value | Any | 具体存储的配置项值 | - |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
-
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
 
 ##### 返回值
 目前恒为 `True`
@@ -262,10 +214,9 @@ conf = Proc.database.set_basic_config(namespace, key, value, pkl=False)
 
 
 #### set_user_config_from_event | 设置消息事件对应用户的配置项
-~~~python
-
+```python
 conf = Proc.database.set_user_config_from_event(namespace, key, value, plugin_event, pkl=False)
-~~~
+```
 用于设置消息事件对应用户的某项配置
 
 ##### 传入参数
@@ -273,29 +224,20 @@ conf = Proc.database.set_user_config_from_event(namespace, key, value, plugin_ev
 | --- | --- | --- | --- |
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
-| value | str | 具体存储的配置项名称 | - |
+| value | Any | 具体存储的配置项值 | - |
 | plugin_event | EVENT | OlivOS plugin_event | - |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - `plugin_event` 中直接传入插件被调用时的 `plugin_event`
+`plugin_event` 中直接传入插件被调用时的 `plugin_event`。
 
 ##### 返回值
 目前恒为 `True`
 
 
 #### set_group_config_from_event | 设置消息事件对应群组的配置项
-~~~python
-
+```python
 conf = Proc.database.set_group_config_from_event(namespace, key, value, plugin_event, pkl=False)
-~~~
+```
 用于设置消息事件对应群组的某项配置
 
 ##### 传入参数
@@ -303,26 +245,18 @@ conf = Proc.database.set_group_config_from_event(namespace, key, value, plugin_e
 | --- | --- | --- | --- |
 | namespace | str \| None | 配置项命名空间 | - |
 | key | str | 具体存储的配置项名称 | - |
-| value | str | 具体存储的配置项名称 | - |
+| value | Any | 具体存储的配置项值 | - |
 | plugin_event | EVENT | OlivOS plugin_event | - |
 | pkl | Bool | 是否采用 pickle 进行序列化和反序列化 | False |
 
-**注意:**
- - `namespace` 当配置项希望被其他插件共同使用（如是否为管理员等权限），则填写 `None`, **_不可留空不填_**；
-
-    否则此处应当填写当前插件 `app.json` 中的命名空间
- - `pkl` 设置和读取某个配置项时，`pkl` 值**必须相同**！
- - 当存取 `sqlite3` 原生支持的数据结构（**字符串**、**数字**等）时，`pkl`填`False`;
-
-    当存取的数据为**容器**（列表、字典等）或**自定义类**等结构时，`pkl`填`True`，以将其序列化/反序列化后存取
- - `plugin_event` 中直接传入插件被调用时的 `plugin_event`
+`plugin_event` 中直接传入插件被调用时的 `plugin_event`。
 
 ##### 返回值
 目前恒为 `True`
 
 
 #### 举例
-~~~python
+```python
 class Event(object):
     def group_message(plugin_event, Proc):
          # 获取消息发送者在公用命名空间中，名为"auth"的配置项值
@@ -338,43 +272,78 @@ class Event(object):
          Proc.log(0, str(test_data))
          # 可以得到结果
          # [2024-xx-xx xx:xx:xx] - [DEBUG] - {'aaa': 114514, 'bbb': 1919810}
-~~~
+```
+
+---
+
+## Jyunko 用户配置
+
+`JyunkoUserConf` 是基于 pickle 文件的轻量配置实现，数据文件固定为 `./user/UserConf.dat`，适合小型插件快速存取。
+
+| 函数 | 说明 |
+| --- | --- |
+| `setUserConf(user_id, keyConf, val)` | 写入用户配置 |
+| `getUserConf(user_id, keyConf, perhapsVal=None)` | 读取用户配置，不存在时返回 `perhapsVal` |
+| `setGroupConf(group_id, keyConf, val)` | 写入群组配置 |
+| `getGroupConf(group_id, keyConf, perhapsVal=None)` | 读取群组配置，不存在时返回 `perhapsVal` |
+
+```python
+from OlivOS.userModule import JyunkoUserConf
+
+JyunkoUserConf.setUserConf(plugin_event.data.user_id, 'jrrp', 0)
+value = JyunkoUserConf.getUserConf(plugin_event.data.user_id, 'jrrp', 0)
+```
+
+与 `UserConfDB` 相比，它不区分 platform，也不提供命名空间共享；需要跨平台或多插件共享配置时应使用 `UserConfDB`。
 
 ---
 
 ## IO流包
-~~~
-IO流包 by Dr.Amber
-问题反馈请加QQ：1761089294
-Email：amberketer@outlook.com
 
+`IOStream` 提供基于正则的连续输入匹配，适合多步对话。模块作者为 Dr.Amber。
 
-函数：IO_construct(self:API.Event,input_list:'list|tuple',plugin_name,default_mode:int = 2,default_max_time:int = 30,default_func:'function|None' = None)
-入参               说明             默认值  默认值说明
-self            -> 传入Event对象
-input_list      -> 输入流列表
-plugin_name     -> 插件名
-mode            -> 匹配模式         2       全局模式
-default_max_time-> 默认等候时间     30      30秒
-default_func    -> 默认函数         None    无
+```python
+from OlivOS.userModule import IOStream
 
-mode：标识信息匹配模式
-1   -> 群聊模式，接收同一群聊的所有信息
-2   -> 全局模式，接收同一用户的群私聊信息
-3   -> 群聊指定模式，接收同一群聊同一用户的信息
+IOStream.IO_construct(
+    self: API.Event,
+    input_list: 'list|tuple',
+    plugin_name,
+    mode: int = 2,
+    default_max_time: int = 30,
+    default_func: 'function|None' = None
+)
+```
 
-input_list：输入流集，元素为输入流单元
+| 参数 | 说明 | 默认值 |
+| --- | --- | --- |
+| self | 传入 `Event` 对象 | - |
+| input_list | 输入流列表，元素为输入流单元 | - |
+| plugin_name | 插件名，用于缓存文件 `plugin/tmp/Input/<plugin_name>_input_log.pickle` | - |
+| mode | 匹配模式，见下表 | 2 |
+| default_max_time | 默认等候时间，单位秒 | 30 |
+| default_func | 默认函数，无匹配时调用 | None |
 
-input_order：输入流单元，格式如下
+`mode`：
+
+| 值 | 说明 |
+| --- | --- |
+| 1 | 群聊模式，接收同一群聊的所有信息 |
+| 2 | 全局模式，接收同一用户的信息（不区分群聊/私聊） |
+| 3 | 群聊指定模式，接收同一群聊同一用户的信息 |
+
+输入流单元格式：
+
+```python
 {
-    're':'此处为正则表达式',
-    'max_time':'此处为数字',
-    'function':'此处为函数'
+    're': '正则表达式',
+    'max_time': 30,
+    'function': callable
 }
-键值对说明：
-re：      标识输入流单元信息匹配格式，为正则表达式
+```
 
-max_time：标识输入流最高等待时间，单位为秒（second）
-
-function：标识数据处理函数，为用户自定义函数，需自己编写。
-~~~
+| 键 | 说明 |
+| --- | --- |
+| `re` | 标识输入流单元信息匹配格式，为正则表达式 |
+| `max_time` | 标识输入流最高等待时间，单位为秒 |
+| `function` | 标识数据处理函数，为用户自定义函数，需自己编写 |

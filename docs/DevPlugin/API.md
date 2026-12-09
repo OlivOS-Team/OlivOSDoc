@@ -18,6 +18,8 @@
 
 独立的直接类型，可能为`int`或者`str`
 
+<a id="type-user"></a>
+
 ### USER | 用户
 
 `dict`类型，键值如下
@@ -25,7 +27,10 @@
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
 | name | str | 用户昵称 | None |
+| nickname | str | 用户昵称，部分平台与 `name` 相同 | None |
 | id | ID | 用户ID | -1 |
+
+<a id="type-group"></a>
 
 ### GROUP | 群组
 
@@ -37,6 +42,9 @@
 | id | ID | 群组ID | -1 |
 | memo | str | 群组描述 | None |
 | max_member_count | ID | 群组人数上限 | -1 |
+| member_count | ID | 当前成员数，部分平台提供 | -1 |
+
+<a id="type-groupuser"></a>
 
 ### GROUPUSER | 群组用户
 
@@ -46,7 +54,14 @@
 |:--:|:--:|:---|:--:|
 | name | str | 用户名称 | None |
 | id | ID | 用户ID | -1 |
+| user_id | ID | 用户ID，部分平台与 `id` 同时提供 | -1 |
 | group_id | ID | 群组ID | -1 |
+| role | str | 成员角色（`owner`/`admin`/`member`），部分平台提供 | None |
+| card | str | 群名片，部分平台提供 | None |
+| title | str | 专属头衔，部分平台提供 | None |
+| times | dict | 加群、最后发言、禁言时间，部分平台提供 | {} |
+
+<a id="process-api"></a>
 
 ## 进程接口
 
@@ -66,9 +81,23 @@ Proc.get_plugin_list()
 ```python
 Proc.database
 ```
-`Proc.database`是一个内置的配置数据库，具体内容详见[用户配置数据库](/DevPlugin/UserModule/#_3)
+`Proc.database`是一个内置的配置数据库，具体内容详见[用户配置数据库](UserModule.md#database-api)
+
+### 检查更新
+```python
+Proc.set_check_update()
+```
+请求插件加载器执行一次更新检查。
+
+### 获取运行目录
+```python
+Proc.get_main_root()
+```
+返回 OlivOS 的运行根目录。
 
 ## 插件接口
+
+以下接口普遍还接受尾部参数 `flag_log=True`、`remote=False`：`flag_log` 控制是否记录调用日志，`remote` 用于远端转发场景。各接口的参数表只列出业务参数，不再逐一重复这两个参数。
 
 ### 发送消息
 
@@ -240,6 +269,38 @@ plugin_event.set_group_whole_ban(group_id, enable)
 | enable | bool | 禁言状态 | - |
 
 
+### 设置匿名状态
+```python
+plugin_event.set_group_anonymous(group_id, enable)
+```
+用于开启或关闭群匿名聊天
+
+#### 函数原型
+
+| 参数 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| group_id | ID | 群对象ID | - |
+| enable | bool | 是否允许匿名 | - |
+| host_id | ID | 上层容器 ID（频道等） | None |
+
+
+### 匿名禁言
+```python
+plugin_event.set_group_anonymous_ban(group_id, anonymous, anonymous_flag, duration=1800)
+```
+用于禁言匿名成员
+
+#### 函数原型
+
+| 参数 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| group_id | ID | 群对象ID | - |
+| anonymous | dict | 匿名用户对象，来自消息事件的匿名信息 | - |
+| anonymous_flag | str | 匿名标识 | - |
+| host_id | ID | 上层容器 ID（频道等） | None |
+| duration | int | 禁言时长/秒 | 1800 |
+
+
 ### 设置群管理员
 ```python
 plugin_event.set_group_admin(group_id, user_id, enable)
@@ -362,7 +423,7 @@ plugin_event.get_login_info()
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | USER | 整个返回值为单个[USER](#user--用户)类型 | - |
+| - | USER | 整个返回值为单个[USER](#type-user)类型 | - |
 
 
 ### 获取陌生人信息
@@ -380,7 +441,7 @@ plugin_event.get_stranger_info(user_id)
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | USER | 整个返回值为单个[USER](#user--用户)类型 | - |
+| - | USER | 整个返回值为单个[USER](#type-user)类型 | - |
 
 
 ### 获取好友列表
@@ -392,12 +453,12 @@ plugin_event.get_friend_list()
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | list | 整个返回值为[USER](#user--用户)类型的列表 | [] |
+| - | list | 整个返回值为[USER](#type-user)类型的列表 | [] |
 
 
 ### 获取群信息
 ```python
-plugin_event.get_group_info(group_id)
+plugin_event.get_group_info(group_id, host_id=None, no_cache=False)
 ```
 用于获取群信息
 
@@ -405,11 +466,13 @@ plugin_event.get_group_info(group_id)
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
 | group_id | str/int | 群号 | - |
+| host_id | ID | 上层容器 ID（频道等） | None |
+| no_cache | bool | 是否跳过缓存直接请求 | False |
 
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | GROUP | 整个返回值为[GROUP](#group--群组)类型 | - |
+| - | GROUP | 整个返回值为[GROUP](#type-group)类型 | - |
 
 
 ### 获取群列表
@@ -421,12 +484,12 @@ plugin_event.get_group_list()
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | list | 整个返回值为[GROUP](#group--群组)类型的列表 | [] |
+| - | list | 整个返回值为[GROUP](#type-group)类型的列表 | [] |
 
 
 ### 获取群成员信息
 ```python
-plugin_event.get_group_member_info(group_id, user_id)
+plugin_event.get_group_member_info(group_id, user_id, host_id=None, no_cache=False)
 ```
 用于获取群成员信息
 
@@ -435,16 +498,18 @@ plugin_event.get_group_member_info(group_id, user_id)
 |:--:|:--:|:---|:--:|
 | group_id | str/int | 群号 | - |
 | user_id | str/int | 要查询的成员账号 | - |
+| host_id | ID | 上层容器 ID（频道等） | None |
+| no_cache | bool | 是否跳过缓存直接请求 | False |
 
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | GROUPUSER | 整个返回值为[GROUPUSER](#groupuser--群组用户)类型 | - |
+| - | GROUPUSER | 整个返回值为[GROUPUSER](#type-groupuser)类型 | - |
 
 
 ### 获取群成员列表
 ```python
-plugin_event.get_group_member_list(group_id)
+plugin_event.get_group_member_list(group_id, host_id=None)
 ```
 用于获取群成员列表
 
@@ -452,11 +517,12 @@ plugin_event.get_group_member_list(group_id)
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
 | group_id | str/int | 群号 | - |
+| host_id | ID | 上层容器 ID（频道等） | None |
 
 #### 返回值
 | 参数 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| - | list | 整个返回值为[GROUPUSER](#groupuser--群组用户)类型的列表 | [] |
+| - | list | 整个返回值为[GROUPUSER](#type-groupuser)类型的列表 | [] |
 
 
 ### 检查是否可以发送图片
@@ -511,9 +577,11 @@ plugin_event.get_version_info()
 
 ---
 
-> **注意：以下接口仅在 `OlivOS 0.11.71 优美的陇烟双剑` 版本以上可用，且并非所有协议所有平台都支持，请注意兼容。**
+> **注意：以下接口自 `OlivOS 0.11.71 优美的陇烟双剑` 起提供（当前文档基线为 1.0.7），且并非所有协议所有平台都支持，请注意兼容。**
 
 ## 消息相关接口
+
+> **协议支持说明**：以下接口主要面向 OneBotV11 系协议端（go-cqhttp、Lagrange、NapCat、LLOneBot）。各接口只标注差异化的支持平台或协议；未单独标注协议的 OneBotV11 接口默认支持上述实现，具体可用性仍以实际调用结果为准。
 
 ### 获取频道列表
 ```python
@@ -554,8 +622,6 @@ plugin_event.get_forward_msg(message_id)
 用于获取合并转发消息内容
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -575,8 +641,6 @@ plugin_event.send_group_forward_msg(group_id, messages)
 用于发送群合并转发消息
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -592,8 +656,6 @@ plugin_event.send_private_forward_msg(user_id, messages)
 用于发送私聊合并转发消息
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -652,8 +714,6 @@ plugin_event.set_essence_msg(message_id)
 用于设置精华消息
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -668,8 +728,6 @@ plugin_event.delete_essence_msg(message_id)
 用于移出精华消息
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -756,8 +814,6 @@ plugin_event.get_group_notice(group_id)
 用于获取群公告列表
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -787,8 +843,6 @@ plugin_event.send_group_notice(group_id, content, image=None, **kwargs)
 用于发送群公告
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -833,8 +887,6 @@ plugin_event.upload_group_file(group_id, file, name='', folder_id=None)
 用于上传群文件
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -852,8 +904,6 @@ plugin_event.delete_group_file(group_id, file_id, name=None)
 用于删除群文件
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -870,8 +920,6 @@ plugin_event.create_group_file_folder(group_id, name, parent_id='/')
 用于创建群文件夹
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -888,8 +936,6 @@ plugin_event.delete_group_folder(group_id, folder_id)
 用于删除群文件夹
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -905,8 +951,6 @@ plugin_event.get_group_file_system_info(group_id)
 用于获取群文件系统信息
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -928,9 +972,7 @@ plugin_event.get_group_root_files(group_id, file_count=None)
 ```
 用于获取群根目录文件列表
 
-> 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot（file_count参数仅NapCat支持）
+> 支持平台：OneBotV11（file_count参数仅NapCat支持）
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -951,9 +993,7 @@ plugin_event.get_group_files_by_folder(group_id, folder_id, file_count=None)
 ```
 用于获取群子目录文件列表
 
-> 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot（file_count参数仅NapCat支持）
+> 支持平台：OneBotV11（file_count参数仅NapCat支持）
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -976,8 +1016,6 @@ plugin_event.get_group_file_url(group_id, file_id, busid)
 用于获取群文件下载链接
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -999,8 +1037,6 @@ plugin_event.upload_private_file(user_id, file, name)
 用于上传私聊文件
 
 > 支持平台：OneBotV11
-> 
-> 支持协议：go-cqhttp、Lagrange、NapCat、LLOneBot
 
 #### 函数原型
 | 参数 | 类型 | 解释 | 缺省 |
@@ -1300,7 +1336,7 @@ plugin_event.indeAPI.create_markdown_message(chat_type, chat_id, markdown, msg_i
 
 使用本地图片时，在原生 Markdown 的 `content` 中以 `{{名称}}` 标记插入位置，并在 `local_images` 中提供同名路径。框架读取图片尺寸、上传图片素材并将标记替换为带宽高的 QQ Markdown 图片引用；如需指定缩放后的显示宽高，可通过可选参数 `image_sizes` 覆盖对应图片的像素尺寸。相对路径遵循 OlivOS 资源规则，从运行目录的 `data/images/` 下解析；也支持绝对路径以及框架支持的 `file://`、`base64://` 和 `data:` 资源。
 
-显示尺寸有两个互相独立的来源，分别属于两条发送路径，不会在同一次调用里同时出现：直接调用本接口时，用 `image_sizes` 指定，未指定的图片按原图像素；通过 `reply` / `send` 发送含图片段的消息、由框架自动转换为 QQ 群/私聊 Markdown 图文混排时，用图片段的 `width`/`height` 指定，语法见[图片](Message.md#图片)。本接口的 `local_images` 仍为图片名称到资源路径的映射，不接受消息段。`image_sizes` 的每个值仍必须为完整的正整数二元 `tuple`/`list`，不能只提供一边；图片段的单边补齐与非法值忽略规则不适用于 `image_sizes`。
+显示尺寸有两个互相独立的来源，分别属于两条发送路径，不会在同一次调用里同时出现：直接调用本接口时，用 `image_sizes` 指定，未指定的图片按原图像素；通过 `reply` / `send` 发送含图片段的消息、由框架自动转换为 QQ 群/私聊 Markdown 图文混排时，用图片段的 `width`/`height` 指定，语法见[图片](Message.md#message-image)。本接口的 `local_images` 仍为图片名称到资源路径的映射，不接受消息段。`image_sizes` 的每个值仍必须为完整的正整数二元 `tuple`/`list`，不能只提供一边；图片段的单边补齐与非法值忽略规则不适用于 `image_sizes`。
 
 ```python
 plugin_event.indeAPI.create_markdown_message(
@@ -1614,6 +1650,43 @@ class Event(object):
                 msg_id=plugin_event.data.message_id
             )
 ```
+
+<a id="qqguildv2-other-apis"></a>
+
+### 其它 QQ 官方机器人接口
+
+以下接口由 `qqGuildv2` 适配器的 `indeAPI` 提供，使用前先用 `plugin_event.indeAPI.hasAPI(name)` 判断当前账号是否可用。参数与返回结构遵循官方接口，具体签名以 `OlivOS/adapter/qqGuild/qqGuildv2SDKCommon.py` 为准。
+
+| 方法 | 用途 |
+| --- | --- |
+| `send_qq_message(chat_type, chat_id, ...)` | 发送 QQ 群/单聊消息（底层发送入口） |
+| `delete_message(chat_type, chat_id, message_id)` | 撤回消息 |
+| `get_qq_group_restrict_chat_setting(chat_type, chat_id)` | 读取群聊发言限制设置 |
+| `set_qq_group_restrict_chat_setting(chat_type, chat_id, ...)` | 设置群聊发言限制 |
+| `get_qq_group_member_cache(group_id, ...)` | 读取群成员缓存 |
+| `refresh_qq_group_member_list(group_id)` | 刷新群成员列表 |
+| `get_qq_group_join_request_list(group_id, ...)` | 获取加群申请列表 |
+| `approve_qq_group_join_request(group_id, ...)` | 审批加群申请 |
+| `get_qq_join_approval_strategy_list(group_id)` | 获取加群审批策略列表 |
+| `create_qq_join_approval_strategy(group_id, ...)` | 创建加群审批策略 |
+| `patch_qq_join_approval_strategy(group_id, strategy_id, ...)` | 修改加群审批策略 |
+| `delete_qq_join_approval_strategy(group_id, strategy_id)` | 删除加群审批策略 |
+| `execute_qq_join_approval_strategy(group_id, strategy_id)` | 执行加群审批策略 |
+| `update_qq_join_approval_strategy_whitelist(group_id, strategy_id, ...)` | 更新审批策略白名单 |
+| `generate_url_link(url)` | 生成官方 URL 链接 |
+| `get_qq_global_menu()` | 获取全局菜单 |
+| `set_qq_global_menu(...)` | 设置全局菜单 |
+| `get_qq_command_panel_list()` | 获取指令面板列表 |
+| `create_qq_command_panel(...)` | 创建指令面板 |
+| `get_qq_command_panel(panel_id)` | 获取指令面板 |
+| `set_qq_command_panel(panel_id, ...)` | 修改指令面板 |
+| `delete_qq_command_panel(panel_id)` | 删除指令面板 |
+| `set_qq_command_panel_target(panel_id, ...)` | 设置指令面板目标 |
+
+### 其它平台扩展接口
+
+- `kaiheila_link`（KOOK）的 `indeAPI` 提供 `set_playgame_activity_game(...)`、`set_playgame_activity_music(...)`、`set_playgame_delete_activity_all(...)`，用于设置或清除“正在玩/正在听”活动状态。
+- `mhyVila_link`（大别野）的 `indeAPI` 提供 `create_message(chat_type, chat_id, object_name, content, host_id=None, flag_log=True, remote=False)`。
 
 ## 举例
 以下为一则在`私聊消息`事件中调用`获取陌生人信息`接口的例子

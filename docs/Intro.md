@@ -1,88 +1,45 @@
-# OlivOS
-> 青果核心交互栈  
-> Witness Union / 见证联合  
+# 开发手册
 
-<p align="center">
-  <a href="#">
-    <img src="/assets/OlivOS_EA_SIP.jpg" width="384" height="216" alt="">
-  </a>
-</p>
+本页是 OlivOS 开发文档的入口，按“先能跑、再能写、最后能扩展”的顺序组织。文档基线跟随 OlivOS `main` 分支（当前版本 1.0.7）。
 
-<div align="center">
+## 从哪里开始
 
-  <a href="https://github.com/botuniverse/onebot">
-    <img src="https://img.shields.io/badge/OneBot-v11-black?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAMAAADxPgR5AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAAxQTFRF////29vbr6+vAAAAk1hCcwAAAAR0Uk5T////AEAqqfQAAAKcSURBVHja7NrbctswDATQXfD//zlpO7FlmwAWIOnOtNaTM5JwDMa8E+PNFz7g3waJ24fviyDPgfhz8fHP39cBcBL9KoJbQUxjA2iYqHL3FAnvzhL4GtVNUcoSZe6eSHizBcK5LL7dBr2AUZlev1ARRHCljzRALIEog6H3U6bCIyqIZdAT0eBuJYaGiJaHSjmkYIZd+qSGWAQnIaz2OArVnX6vrItQvbhZJtVGB5qX9wKqCMkb9W7aexfCO/rwQRBzsDIsYx4AOz0nhAtWu7bqkEQBO0Pr+Ftjt5fFCUEbm0Sbgdu8WSgJ5NgH2iu46R/o1UcBXJsFusWF/QUaz3RwJMEgngfaGGdSxJkE/Yg4lOBryBiMwvAhZrVMUUvwqU7F05b5WLaUIN4M4hRocQQRnEedgsn7TZB3UCpRrIJwQfqvGwsg18EnI2uSVNC8t+0QmMXogvbPg/xk+Mnw/6kW/rraUlvqgmFreAA09xW5t0AFlHrQZ3CsgvZm0FbHNKyBmheBKIF2cCA8A600aHPmFtRB1XvMsJAiza7LpPog0UJwccKdzw8rdf8MyN2ePYF896LC5hTzdZqxb6VNXInaupARLDNBWgI8spq4T0Qb5H4vWfPmHo8OyB1ito+AysNNz0oglj1U955sjUN9d41LnrX2D/u7eRwxyOaOpfyevCWbTgDEoilsOnu7zsKhjRCsnD/QzhdkYLBLXjiK4f3UWmcx2M7PO21CKVTH84638NTplt6JIQH0ZwCNuiWAfvuLhdrcOYPVO9eW3A67l7hZtgaY9GZo9AFc6cryjoeFBIWeU+npnk/nLE0OxCHL1eQsc1IciehjpJv5mqCsjeopaH6r15/MrxNnVhu7tmcslay2gO2Z1QfcfX0JMACG41/u0RrI9QAAAABJRU5ErkJggg==" alt="action">
-  </a>
-  <a href="https://github.com/botuniverse/onebot">
-    <img src="https://img.shields.io/badge/OneBot-v12-black?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAMAAADxPgR5AAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAAAxQTFRF////29vbr6+vAAAAk1hCcwAAAAR0Uk5T////AEAqqfQAAAKcSURBVHja7NrbctswDATQXfD//zlpO7FlmwAWIOnOtNaTM5JwDMa8E+PNFz7g3waJ24fviyDPgfhz8fHP39cBcBL9KoJbQUxjA2iYqHL3FAnvzhL4GtVNUcoSZe6eSHizBcK5LL7dBr2AUZlev1ARRHCljzRALIEog6H3U6bCIyqIZdAT0eBuJYaGiJaHSjmkYIZd+qSGWAQnIaz2OArVnX6vrItQvbhZJtVGB5qX9wKqCMkb9W7aexfCO/rwQRBzsDIsYx4AOz0nhAtWu7bqkEQBO0Pr+Ftjt5fFCUEbm0Sbgdu8WSgJ5NgH2iu46R/o1UcBXJsFusWF/QUaz3RwJMEgngfaGGdSxJkE/Yg4lOBryBiMwvAhZrVMUUvwqU7F05b5WLaUIN4M4hRocQQRnEedgsn7TZB3UCpRrIJwQfqvGwsg18EnI2uSVNC8t+0QmMXogvbPg/xk+Mnw/6kW/rraUlvqgmFreAA09xW5t0AFlHrQZ3CsgvZm0FbHNKyBmheBKIF2cCA8A600aHPmFtRB1XvMsJAiza7LpPog0UJwccKdzw8rdf8MyN2ePYF896LC5hTzdZqxb6VNXInaupARLDNBWgI8spq4T0Qb5H4vWfPmHo8OyB1ito+AysNNz0oglj1U955sjUN9d41LnrX2D/u7eRwxyOaOpfyevCWbTgDEoilsOnu7zsKhjRCsnD/QzhdkYLBLXjiK4f3UWmcx2M7PO21CKVTH84638NTplt6JIQH0ZwCNuiWAfvuLhdrcOYPVO9eW3A67l7hZtgaY9GZo9AFc6cryjoeFBIWeU+npnk/nLE0OxCHL1eQsc1IciehjpJv5mqCsjeopaH6r15/MrxNnVhu7tmcslay2gO2Z1QfcfX0JMACG41/u0RrI9QAAAABJRU5ErkJggg==" alt="action">
-  </a>
-  <a href="https://github.com/OlivOS-Team/OlivOS/actions">
-    <img src="https://github.com/OlivOS-Team/OlivOS/actions/workflows/build.yml/badge.svg" alt="action">
-  </a>
-  <a href="https://pypi.python.org/pypi/olivos">
-    <img src="https://img.shields.io/pypi/v/olivos" alt="PyPI">
-  </a>
-  <a href="https://github.com/OlivOS-Team/OlivOS/releases">
-    <img src="https://img.shields.io/github/downloads/OlivOS-Team/OlivOS/total.svg" alt="Downloads">
-  </a>
+| 目标 | 阅读顺序 |
+| --- | --- |
+| 运行 OlivOS | [开始使用](User/Intro.md) → [命令行与启动参数](User/CLI.md) |
+| 配置账号与协议端 | [账号管理](User/Account.md) → [WebUI](User/WebUI.md) |
+| 写第一个插件 | [插件模板](DevPlugin/Template.md) → [框架事件](DevPlugin/Event.md) → [消息格式](DevPlugin/Message.md) → [插件接口](DevPlugin/API.md) |
+| 给插件加 WebUI 页面 | [WebUI 页面开发](DevPlugin/WebUI.md) |
+| 给插件加定时任务 | [插件定时任务](DevPlugin/Schedule.md) |
+| 使用主动调用与用户配置 | [开发技巧](DevPlugin/Note.md) → [用户模块接口](DevPlugin/UserModule.md) |
+| 开发或修改主题 | [主题开发](DevPlugin/Theme.md) |
+| 理解核心架构 | [文件结构](DevGuild/File.md) → [组件框架](DevGuild/Framework.md) → [插件架构](DevGuild/Plugin.md) → [启动与配置](DevGuild/Boot.md) |
+| 参与构建与发布 | [开发环境](DevGuild/Env.md) → [构建与发布](DevGuild/Build.md) |
 
-</div>
+## 插件契约的权威性
 
-## 兼容
-[![OnebotV11](https://img.shields.io/badge/-OnebotV11-111111?style=flat-square&logoColor=white)](https://github.com/botuniverse/onebot)
-[![OnebotV12](https://img.shields.io/badge/-OnebotV12-111111?style=flat-square&logoColor=white)](https://github.com/botuniverse/onebot)
-[![RED](https://img.shields.io/badge/-RED-111111?style=flat-square&logoColor=white)](https://chrononeko.github.io/QQNTRedProtocol/)
-[![QQ全域](https://img.shields.io/badge/-QQ%E5%85%A8%E5%9F%9F-EB1923?style=flat-square&logo=Tencent%20QQ&logoColor=white)](https://bot.q.qq.com/wiki/)
-[![QQ频道](https://img.shields.io/badge/-QQ%E9%A2%91%E9%81%93-EB1923?style=flat-square&logo=Tencent%20QQ&logoColor=white)](https://bot.q.qq.com/wiki/)
-[![DingTalk](https://img.shields.io/badge/-%E9%92%89%E9%92%89-007FFF?style=flat-square&logo=alibabadotcom&logoColor=white)](https://open.dingtalk.com/)
-[![Discord](https://img.shields.io/badge/-Discord-6666CC?style=flat-square&logo=Discord&logoColor=white)](https://discord.com/)
-[![Bilibili](https://img.shields.io/badge/-Bilibili-FB7299?style=flat-square&logo=Bilibili&logoColor=white)](http://www.bilibili.com/)
-[![Telegram](https://img.shields.io/badge/-Telegram-26A5E4?style=flat-square&logo=Telegram&logoColor=white)](https://telegram.org/)
-[![KOOK](https://img.shields.io/badge/-%E5%BC%80%E9%BB%91%E5%95%A6KOOK-83E700?style=flat-square&logo=Discord&logoColor=white)](https://www.kookapp.cn/)
-[![大别野](https://img.shields.io/badge/-%E7%B1%B3%E6%B8%B8%E7%A4%BE%E5%A4%A7%E5%88%AB%E9%87%8E-59DBFC?style=flat-square&logoColor=white)](https://open.miyoushe.com/)
-[![Dodo](https://img.shields.io/badge/-Dodo-00B8AA?style=flat-square&logo=%2Fe%2F&logoColor=white)](https://dodo.link/)
-[![Fanbook](https://img.shields.io/badge/-Fanbook-1A52F3?style=flat-square&logo=sharp&logoColor=white)](https://fanbook.mobi/)
-[![Hack.Chat](https://img.shields.io/badge/-Hack.Chat-20201D?style=flat-square&logo=Hetzner&logoColor=white)](https://hack.chat/)
-[![FF14ACT](https://img.shields.io/badge/-FF14ACT-ED1C24?style=flat-square&logo=squareenix&logoColor=white)](https://advancedcombattracker.com/download.php)
+以下页面是插件生态的公开契约，OlivOS 核心仓库的 `AGENTS.md` 也指向这里：
 
-> *排名不分先后*
+- [插件模板](DevPlugin/Template.md)：`app.json`、加载流程、优先级、OPK
+- [框架事件](DevPlugin/Event.md)：全部事件与字段
+- [消息格式](DevPlugin/Message.md)：CQ/OP/消息段
+- [插件接口](DevPlugin/API.md)：`plugin_event` 与平台扩展接口
+- [WebUI 页面开发](DevPlugin/WebUI.md)：页面注册、消息桥、沙箱
+- [插件定时任务](DevPlugin/Schedule.md)：`scheduleAPI`
+- [用户模块接口](DevPlugin/UserModule.md)：`Proc.database` 与 IO 流
 
-## 概述
-**OlivOS 青果核心交互栈**，一个将各类涉及异步文本流交互的场景（即时通讯、直播弹幕、网络聊天室、静态命令行应用程序）转换到统一框架，基于统一流量管理、负载均衡、业务处理机制进行服务，以期在这些交互逻辑与功能需求类似的场景获得**更加灵活的部署方式**、**更加有效的开发模式**以及**更加合理的资源调度**。  
+修改这些接口时，应在 OlivOS 代码变更的同一个 PR 或紧随其后的 PR 中更新对应文档，避免插件作者按旧契约开发。
 
-## 方针
-技术路线上，基于Python、采用模块化框架、进程分离、消息队列通信、前后端分离、响应式布局、渐进式渲染的基本思路，实现一个高并发性、高可靠性、高适应性的整体方案。
+## 兼容性说明
 
-## 欢迎点击Star，这对我们将带来很大的支持！
-[![Star History Chart](https://api.star-history.com/svg?repos=OlivOS-Team/OlivOS&type=Date)](https://star-history.com/#OlivOS-Team/OlivOS&Date)
+- `compatible_svn` 当前阈值为 190；低于该值的插件会走旧兼容路径（消息事件的 `at` 段会被移除 `name`）。
+- 通用接口普遍接受 `flag_log`、`remote` 尾部参数，文档不再逐接口重复。
+- 平台专属能力通过 `indeAPI.hasAPI(name)` 判断，调用前应先检查。
+- 文档不承诺所有协议端实现同一接口的全部可选参数；以“支持平台/协议”标注和实际调用结果为准。
 
-[前往OlivOS项目主页](https://github.com/OlivOS-Team/OlivOS)
+## 文档约定
 
-## 许可证
-
-    Copyright (C) 2019-2021 lunzhiPenxil and OlivOS Team and contributors.
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU Affero General Public License as
-    published by the Free Software Foundation, either version 3 of the
-    License, or (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU Affero General Public License for more details.
-
-    You should have received a copy of the GNU Affero General Public License
-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
-
-`OlivOS` 采用 `AGPLv3` 协议开源。为了整个社区的良性发展，我们**强烈建议**您做到以下几点（此声明继承自[Mirai](https://github.com/mamoe/mirai)）：
-
-- **间接接触（包括但不限于使用 `Http API` 或 跨进程技术）到 `OlivOS` 的软件使用 `AGPLv3` 开源**
-
-### **OlivOS 的形象图及项目图标都拥有著作权保护。**
-**在未经过允许的情况下，任何人都不可以使用形象图和图标，或本文初的有关 OlivOS 名称来历的介绍原文，用于商业用途或是放置在项目首页，或其他未许可的行为。**
-
-### 衍生软件需声明引用
-
-- 若引用 OlivOS 发布的软件包而不修改 OlivOS，则衍生项目需在描述的任意部位提及使用 OlivOS。
-- 若修改 OlivOS 源代码再发布，**或参考 OlivOS 内部实现发布另一个项目**，则衍生项目必须在**文章首部**或 'OlivOS' 相关内容**首次出现**的位置**明确声明**来源于本仓库 (`https://github.com/OlivOS-Team/OlivOS`)。不得扭曲或隐藏免费且开源的事实。
+- 代码块使用 `python`、`json`、`bash` 等语言标记。
+- 事件与接口字段使用反引号标识。
+- 版本门槛写在对应章节内，不再使用“最新版/旧版”这类相对表述。
+- 已弃用页面在顶部标注，并链接到现行替代方案。
