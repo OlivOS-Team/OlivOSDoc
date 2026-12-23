@@ -114,6 +114,7 @@ python main.py --reset-webui-password
 | 日志 | 按级别筛选日志、自动滚动和实时日志 |
 | 终端 | 已启动协议端的终端输出、输入和登录二维码 |
 | 插件 | 插件列表、路径、菜单、定时任务时区、GUI 面板预览及插件重载 |
+| 设置 | 图形化配置 WebUI 监听（含开放非本地访问向导）、上报地址、进程语言与插件自动重载；内置带启动安全校验的 `conf/config.json` 编辑器，并提供各独立设置入口跳转 |
 | 插件页面 | 插件通过 `webui_config` 注册的内嵌页面或外部链接 |
 
 日志级别支持多选，默认勾选 INFO、WARN、ERROR、FATAL。筛选精确匹配所选级别，例如只勾选 INFO 和 WARN 时不会显示其他级别。每个级别默认独立保留最近 500 条，DEBUG 不会挤掉 INFO；所选级别合并后或选择“全部”时，页面最多显示最近 500 条。不勾选任何级别时暂停日志订阅并清空显示。需要调整时可覆盖 `server.buffer_limit`（范围 8–4096）；已有显式配置会继续使用用户设置。
@@ -149,9 +150,27 @@ WebUI 默认启用，不需要在 `conf/config.json` 中预置 `OlivOS_webUI`。
 
 环境变量 `OLIVOS_WEBUI_HOST` 和 `OLIVOS_WEBUI_PORT` 分别覆盖 `server.host` 和 `server.port`，优先级高于 `conf/config.json`，适合容器、启动脚本和临时部署。端口必须是 `0` 至 `65535` 的整数，`0` 表示由操作系统分配可用端口；空地址或无效端口会被忽略并继续使用配置值。启动后以日志和托盘使用的实际监听端口为准，环境变量不会写回配置文件。将地址设为 `0.0.0.0` 或 `::` 会监听所有网卡，只有在网络访问确实需要时才这样设置，并继续保护好 WebUI 密码。
 
-### 需要修改时再添加
+### 推荐方式：通过 WebUI 设置页或命令行修改
 
-如果需要修改 WebUI，在现有 `conf/config.json` 中合并下面的配置，再修改所需的值。示例列出的是默认值，**不是启用 WebUI 的必填配置**；不要用此片段覆盖文件中的其他用户设置，已有 `models` 时将 `OlivOS_webUI` 加入该对象即可。注意，**不要删除原有配置里面的 system 键**。
+日常修改建议直接使用 WebUI 侧栏的 **设置** 页（默认提供「公网 / 非本地访问」「接收上报地址」「语言设置」「插件自动重载」等常用模块及「高级设置」折叠区，也提供带启动安全校验的 **直接编辑 JSON** 入口），或在实例工作目录执行离线命令行参数（不启动 OlivOS，适用于托盘、无界面服务器与脚本）：
+
+```bash
+# 查看可配置项与当前生效值（加 --json 输出结构化数据）
+python main.py --config-list --json
+
+# 开放非本地访问并调整端口（可执行发布包把 python main.py 换为 ./OlivOS 或 OlivOS.exe）
+python main.py --config-set webui.host=0.0.0.0 --config-set webui.port=20480
+
+# 恢复单项默认（删除补丁键）与校验 conf/config.json 能否正常重启
+python main.py --config-reset webui.host
+python main.py --config-validate
+```
+
+所有写入都会先做结构、合并规律与重启安全校验，并自动保留同目录的 `conf/config.json.webui-backup`。通过启动器托管的实例可在设置页顶部点击「立即重启」使配置生效；端口改变时，旧连接断开后页面会提示新地址并倒计时跳转（端口为 `0` 或经反向代理访问时不自动跳转）。若在设置中将 `models.OlivOS_webUI.enable` 设为 `false`，重启后 WebUI 会关闭，可通过 `python main.py --config-set models.OlivOS_webUI.enable=true` 或手动编辑 `conf/config.json` 恢复。
+
+### 手动编辑 `conf/config.json`（进阶参考）
+
+如果需要手动修改 WebUI，在现有 `conf/config.json` 中合并下面的配置，再修改所需的值。示例列出的是默认值，**不是启用 WebUI 的必填配置**；不要用此片段覆盖文件中的其他用户设置，已有 `models` 时将 `OlivOS_webUI` 加入该对象即可。注意，**不要删除原有配置里面的 system 键**；核心对模型级配置执行浅合并，手写 `server` 时请保留完整字段以免覆盖基础配置。
 
 ```json
 "models": {
