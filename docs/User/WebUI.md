@@ -38,7 +38,7 @@ ssh -L 20480:127.0.0.1:20480 user@server
 
 新文件存在时以新文件为准，不会因为新文件损坏而回退使用旧密码。迁移写入失败时保留旧文件；新文件损坏、旧文件为空或权限不足时仅停用 WebUI，其他 OlivOS 组件继续运行，需在本机检查权限或重置密码。新文件已经写入、旧文件尚未删除时中断的迁移，会在下次启动继续核对和清理。
 
-没有交互式终端或本机窗口的后台部署不会输出密码，也不会在全新安装时生成一个无法获取的密码。请先在对应实例目录运行下文的命令设置密码，再启动服务。已有旧令牌的后台实例可以直接迁移并继续使用原令牌；忘记原令牌时通过本机重置。
+没有交互式终端或本机窗口的后台部署（例如 Docker 容器、systemd 服务）不会把随机密码打印到服务日志，也不会在全新安装时生成一个无法获取的密码。首次启动时可以通过环境变量 `OLIVOS_WEBUI_INITIAL_PASSWORD_FILE`（推荐，配合 Docker Secrets 或只读挂载密码文件）或 `OLIVOS_WEBUI_INITIAL_PASSWORD` 指定初始密码，也可以先在实例目录执行下文的 `--reset-webui-password` 命令设置密码。已有旧令牌的后台实例可以直接迁移并继续使用原令牌；忘记原令牌时通过本机重置。
 
 新文件不包含可恢复的明文，迁移也不会额外生成明文密码备份。需要退回使用旧认证机制的核心版本时，应在本机重新设置旧版所需的令牌文件，不能直接将哈希复制进去。认证文件和其他备份都应按敏感配置管理。
 
@@ -90,6 +90,63 @@ python main.py --reset-webui-password
 
 修改成功后，旧密码、所有浏览器登录凭据、插件页面会话及尚未使用的一次性登录凭证都会失效，已有 WebSocket 连接关闭。已打开的 WebUI 返回登录界面，使用新密码或从托盘重新打开即可。
 
+### Docker 与无交互容器部署
+
+在 Docker 等无交互终端环境中，如果挂载的 `conf/` 目录里还没有 `webui_auth.json`（且没有旧版 `webui_token.txt`），可以通过以下两种方式初始化密码：
+
+#### 方式一：通过环境变量或 Secret 文件指定首次初始密码（推荐）
+
+- `OLIVOS_WEBUI_INITIAL_PASSWORD_FILE`（优先级更高，生产环境推荐）：指向容器内包含初始密码的文件路径（如 Docker Secret 或只读挂载的密码文件），读取时仅去掉末尾换行符，避免明文密码暴露在 `docker inspect` 中。
+- `OLIVOS_WEBUI_INITIAL_PASSWORD`：直接传入初始密码字符串（按原样处理，支持中文与空格）。
+
+约束与行为：
+
+- **仅在首次初始化生效**：只有当 `conf/webui_auth.json`（和旧 `conf/webui_token.txt`）都不存在时才生效；一旦生成了 `conf/webui_auth.json`，后续重启或执行 `--reset-webui-password` 修改密码后，**不会被**这两个环境变量覆盖。初始化完成后建议从部署配置中移除明文环境变量。
+- **强度与日志保护**：同样要求至少 8 个字符且 UTF-8 不超过 1024 字节；密码不会打印到容器日志或程序日志。
+
+`docker-compose.yml`（推荐使用 Secrets 文件）：
+
+```yaml
+services:
+  olivos:
+    image: <镜像名>
+    volumes:
+      - ./conf:/app/OlivOS/conf
+    secrets:
+      - webui_password
+    environment:
+      OLIVOS_WEBUI_HOST: "0.0.0.0"
+      OLIVOS_WEBUI_INITIAL_PASSWORD_FILE: /run/secrets/webui_password
+
+secrets:
+  webui_password:
+    file: ./webui_password.txt
+```
+
+或使用环境变量直接启动（首次生成 `conf/webui_auth.json` 后可去掉 `OLIVOS_WEBUI_INITIAL_PASSWORD`）：
+
+```bash
+docker run -d --name olivos \
+  -v /宿主机/conf:/app/OlivOS/conf \
+  -e OLIVOS_WEBUI_HOST=0.0.0.0 \
+  -e OLIVOS_WEBUI_INITIAL_PASSWORD='请替换为至少8位强密码' \
+  <镜像名>
+```
+
+#### 方式二：在容器内以交互终端执行密码重置命令
+
+首次初始化或后续忘记密码、修改密码，均可在容器内运行 `--reset-webui-password`（运行中支持热更新，无需重启）：
+
+```bash
+# 容器已在运行时
+docker exec -it <容器名> python main.py --reset-webui-password
+
+# Docker Compose 尚未启动、先离线初始化时
+docker compose run --rm -it olivos python main.py --reset-webui-password
+```
+
+如镜像内为无 `main.py` 的可执行发布包，将 `python main.py` 替换为 `./OlivOS`。不要在无交互容器里通过手动新建明文 `conf/webui_token.txt` 的方式设置密码：该兼容迁移通道会跳过长度校验，且在无终端环境下不会自动删除明文文件。
+
 ## 登录错误与请求日志
 
 登录页面显示具体失败原因。核心不按公网/内网 IP 禁止登录，监听范围由 `server.host` 决定。
@@ -117,6 +174,7 @@ python main.py --reset-webui-password
 | 主题 | 选择内置主题、预览、浅色/深色/跟随系统 |
 | 终端 | 已启动协议端的终端输出、输入和登录二维码 |
 | 插件 | 插件列表、路径、菜单、`.opk` 上传、插件文件管理、重复插件检测、优先级编辑、定时任务时区、GUI 面板预览及插件重载 |
+| 设置 | 图形化配置 WebUI 监听（含开放非本地访问向导）、上报地址、进程语言与插件自动重载；内置带启动安全校验的 `conf/config.json` 编辑器，并提供各独立设置入口跳转 |
 | 插件页面 | 插件通过 `webui_config` 注册的内嵌页面或外部链接，侧栏按插件组织并保活 |
 
 日志级别支持多选，默认勾选 INFO、WARN、ERROR、FATAL。筛选精确匹配所选级别，例如只勾选 INFO 和 WARN 时不会显示其他级别。每个级别默认独立保留最近 500 条，DEBUG 不会挤掉 INFO；所选级别合并后或选择“全部”时，页面最多显示最近 500 条。不勾选任何级别时暂停日志订阅并清空显示。需要调整时可覆盖 `server.buffer_limit`（范围 8–4096）；已有显式配置会继续使用用户设置。
@@ -164,9 +222,27 @@ WebUI 默认启用，不需要在 `conf/config.json` 中预置 `OlivOS_webUI`。
 
 环境变量 `OLIVOS_WEBUI_HOST` 和 `OLIVOS_WEBUI_PORT` 分别覆盖 `server.host` 和 `server.port`，优先级高于 `conf/config.json`，适合容器、启动脚本和临时部署。端口必须是 `0` 至 `65535` 的整数，`0` 表示由操作系统分配可用端口；空地址或无效端口会被忽略并继续使用配置值。启动后以日志和托盘使用的实际监听端口为准，环境变量不会写回配置文件。将地址设为 `0.0.0.0` 或 `::` 会监听所有网卡，只有在网络访问确实需要时才这样设置，并继续保护好 WebUI 密码。
 
-### 需要修改时再添加
+### 推荐方式：通过 WebUI 设置页或命令行修改
 
-如果需要修改 WebUI，在现有 `conf/config.json` 中合并下面的配置，再修改所需的值。示例列出的是默认值，**不是启用 WebUI 的必填配置**；不要用此片段覆盖文件中的其他用户设置，已有 `models` 时将 `OlivOS_webUI` 加入该对象即可。注意，**不要删除原有配置里面的 system 键**。
+日常修改建议直接使用 WebUI 侧栏的 **设置** 页（默认提供「公网 / 非本地访问」「接收上报地址」「语言设置」「插件自动重载」等常用模块及「高级设置」折叠区，也提供带启动安全校验的 **直接编辑 JSON** 入口），或在实例工作目录执行离线命令行参数（不启动 OlivOS，适用于托盘、无界面服务器与脚本）：
+
+```bash
+# 查看可配置项与当前生效值（加 --json 输出结构化数据）
+python main.py --config-list --json
+
+# 开放非本地访问并调整端口（可执行发布包把 python main.py 换为 ./OlivOS 或 OlivOS.exe）
+python main.py --config-set webui.host=0.0.0.0 --config-set webui.port=20480
+
+# 恢复单项默认（删除补丁键）与校验 conf/config.json 能否正常重启
+python main.py --config-reset webui.host
+python main.py --config-validate
+```
+
+所有写入都会先做结构、合并规律与重启安全校验，并自动保留同目录的 `conf/config.json.webui-backup`。通过启动器托管的实例可在设置页顶部点击「立即重启」使配置生效；端口改变时，旧连接断开后页面会提示新地址并倒计时跳转（端口为 `0` 或经反向代理访问时不自动跳转）。若在设置中将 `models.OlivOS_webUI.enable` 设为 `false`，重启后 WebUI 会关闭，可通过 `python main.py --config-set models.OlivOS_webUI.enable=true` 或手动编辑 `conf/config.json` 恢复。
+
+### 手动编辑 `conf/config.json`（进阶参考）
+
+如果需要手动修改 WebUI，在现有 `conf/config.json` 中合并下面的配置，再修改所需的值。示例列出的是默认值，**不是启用 WebUI 的必填配置**；不要用此片段覆盖文件中的其他用户设置，已有 `models` 时将 `OlivOS_webUI` 加入该对象即可。注意，**不要删除原有配置里面的 system 键**；核心对模型级配置执行浅合并，手写 `server` 时请保留完整字段以免覆盖基础配置。
 
 ```json
 "models": {
