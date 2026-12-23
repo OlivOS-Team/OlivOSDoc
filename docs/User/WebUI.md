@@ -38,7 +38,7 @@ ssh -L 20480:127.0.0.1:20480 user@server
 
 新文件存在时以新文件为准，不会因为新文件损坏而回退使用旧密码。迁移写入失败时保留旧文件；新文件损坏、旧文件为空或权限不足时仅停用 WebUI，其他 OlivOS 组件继续运行，需在本机检查权限或重置密码。新文件已经写入、旧文件尚未删除时中断的迁移，会在下次启动继续核对和清理。
 
-没有交互式终端或本机窗口的后台部署不会输出密码，也不会在全新安装时生成一个无法获取的密码。请先在对应实例目录运行下文的命令设置密码，再启动服务。已有旧令牌的后台实例可以直接迁移并继续使用原令牌；忘记原令牌时通过本机重置。
+没有交互式终端或本机窗口的后台部署（例如 Docker 容器、systemd 服务）不会把随机密码打印到服务日志，也不会在全新安装时生成一个无法获取的密码。首次启动时可以通过环境变量 `OLIVOS_WEBUI_INITIAL_PASSWORD_FILE`（推荐，配合 Docker Secrets 或只读挂载密码文件）或 `OLIVOS_WEBUI_INITIAL_PASSWORD` 指定初始密码，也可以先在实例目录执行下文的 `--reset-webui-password` 命令设置密码。已有旧令牌的后台实例可以直接迁移并继续使用原令牌；忘记原令牌时通过本机重置。
 
 新文件不包含可恢复的明文，迁移也不会额外生成明文密码备份。需要退回使用旧认证机制的核心版本时，应在本机重新设置旧版所需的令牌文件，不能直接将哈希复制进去。认证文件和其他备份都应按敏感配置管理。
 
@@ -89,6 +89,63 @@ python main.py --reset-webui-password
 - **运行中但本机管理入口不可用**：明确报错，不将操作悄悄降为离线文件修改，也不报告已立即生效。
 
 修改成功后，旧密码、所有浏览器登录凭据、插件页面会话及尚未使用的一次性登录凭证都会失效，已有 WebSocket 连接关闭。已打开的 WebUI 返回登录界面，使用新密码或从托盘重新打开即可。
+
+### Docker 与无交互容器部署
+
+在 Docker 等无交互终端环境中，如果挂载的 `conf/` 目录里还没有 `webui_auth.json`（且没有旧版 `webui_token.txt`），可以通过以下两种方式初始化密码：
+
+#### 方式一：通过环境变量或 Secret 文件指定首次初始密码（推荐）
+
+- `OLIVOS_WEBUI_INITIAL_PASSWORD_FILE`（优先级更高，生产环境推荐）：指向容器内包含初始密码的文件路径（如 Docker Secret 或只读挂载的密码文件），读取时仅去掉末尾换行符，避免明文密码暴露在 `docker inspect` 中。
+- `OLIVOS_WEBUI_INITIAL_PASSWORD`：直接传入初始密码字符串（按原样处理，支持中文与空格）。
+
+约束与行为：
+
+- **仅在首次初始化生效**：只有当 `conf/webui_auth.json`（和旧 `conf/webui_token.txt`）都不存在时才生效；一旦生成了 `conf/webui_auth.json`，后续重启或执行 `--reset-webui-password` 修改密码后，**不会被**这两个环境变量覆盖。初始化完成后建议从部署配置中移除明文环境变量。
+- **强度与日志保护**：同样要求至少 8 个字符且 UTF-8 不超过 1024 字节；密码不会打印到容器日志或程序日志。
+
+`docker-compose.yml`（推荐使用 Secrets 文件）：
+
+```yaml
+services:
+  olivos:
+    image: <镜像名>
+    volumes:
+      - ./conf:/app/OlivOS/conf
+    secrets:
+      - webui_password
+    environment:
+      OLIVOS_WEBUI_HOST: "0.0.0.0"
+      OLIVOS_WEBUI_INITIAL_PASSWORD_FILE: /run/secrets/webui_password
+
+secrets:
+  webui_password:
+    file: ./webui_password.txt
+```
+
+或使用环境变量直接启动（首次生成 `conf/webui_auth.json` 后可去掉 `OLIVOS_WEBUI_INITIAL_PASSWORD`）：
+
+```bash
+docker run -d --name olivos \
+  -v /宿主机/conf:/app/OlivOS/conf \
+  -e OLIVOS_WEBUI_HOST=0.0.0.0 \
+  -e OLIVOS_WEBUI_INITIAL_PASSWORD='请替换为至少8位强密码' \
+  <镜像名>
+```
+
+#### 方式二：在容器内以交互终端执行密码重置命令
+
+首次初始化或后续忘记密码、修改密码，均可在容器内运行 `--reset-webui-password`（运行中支持热更新，无需重启）：
+
+```bash
+# 容器已在运行时
+docker exec -it <容器名> python main.py --reset-webui-password
+
+# Docker Compose 尚未启动、先离线初始化时
+docker compose run --rm -it olivos python main.py --reset-webui-password
+```
+
+如镜像内为无 `main.py` 的可执行发布包，将 `python main.py` 替换为 `./OlivOS`。不要在无交互容器里通过手动新建明文 `conf/webui_token.txt` 的方式设置密码：该兼容迁移通道会跳过长度校验，且在无终端环境下不会自动删除明文文件。
 
 ## 登录错误与请求日志
 
