@@ -3,11 +3,19 @@
 ```
 .
 │  main.py
+│  pyproject.toml
+│  setup.py
+│  OlivOS.spec
+│  README.md
+│  LICENSE
 ├─conf
 ├─hook
 ├─OlivOS
 │  │  __init__.py
+│  │  __main__.py
 │  │  hook.py
+│  │  hook_pack.py
+│  │  hook_pack_cli.py
 │  ├─adapter
 │  ├─core
 │  │  ├─boot
@@ -19,20 +27,32 @@
 │  ├─libBooter
 │  ├─nativeGUI
 │  ├─thirdPartyModule
-│  └─userModule
+│  ├─userModule
+│  └─webUI
+│     ├─static
+│     └─themes
 ├─plugin
 │  ├─app
+│  ├─backup
+│  ├─cache
 │  ├─conf
-│  └─data
+│  ├─data
+│  └─tmp
 ├─resource
-└─script
+├─script
+├─tests
+└─tools
 ```
+
+运行期还会生成 `data/`（`audios`、`files`、`images`、`videos`、`webui`）、`lib/`、`logfile/`、`llbot/`、`build/`、`dist/`、`tmp/`、`test-results/` 等目录，这些不属于源码跟踪范围。
 
 ## main.py
 `main.py`是OlivOS的程序入口，它将完成`OlivOS`的实例化并启动OlivOS。  
+`python -m OlivOS` 与安装后的 `olivos` 命令使用同一套启动逻辑。
 
 ## OlivOS
 这里是`OlivOS`的主要部分，其中实现了发布版本`OlivOS`的大部分功能，在这个目录下以库的方式提供调用。  
+`__main__.py` 提供 `python -m OlivOS` 入口；`hook.py`、`hook_pack.py`、`hook_pack_cli.py` 用于打包运行时的钩子。
 
 ## OlivOS/adapter
 `OlivOS/adapter`目录下存放了一些适配器，这些适配器用于为`OlivOS`实现对接各种平台的协议支持。  
@@ -56,51 +76,71 @@
 + ...
 
 部分早期的模块不遵守这个命名规则，比如`OlivOS/adapter/onebotV11/flaskServerAPI.py`。  
+较新的 `qqGuild` 适配器进一步拆分为 `qqGuildv2SDKCommon.py`、`qqGuildv2SDKEvents.py`、`qqGuildv2SDKMessage.py`、`qqGuildv2SDKMarkdown.py`、`qqGuildv2SDKSend.py`、`qqGuildv2SDKGroup.py`、`qqGuildv2SDKGuild.py`、`qqGuildv2SDKPrivate.py`、`qqGuildv2SDKGuildPrivate.py`、`qqGuildv2SDKUser.py`、`qqGuildv2SDKResource.py`、`qqGuildv2SDKMenu.py`、`qqGuildv2SDKGroupSync.py`、`qqGuildv2Policy.py`、`qqGuildv2Store.py`、`qqGuildv2QrBindAPI.py`、`qqGuildv2WebhookServerAPI.py` 等文件，不再遵循单一 `**SDK.py` 的约定。
 
 ## OlivOS/core
 `OlivOS/core`目录下为`OlivOS`的核心组件，这些组件将为`OlivOS`提供核心功能。
 
 ### OlivOS/core/boot
-`OlivOS/core/boot`目录下为`OlivOS`的启动实例相关组件，`OlivOS`启动时调用的接口直接来自于此。  
+`OlivOS/core/boot`目录下为`OlivOS`的启动实例相关组件，`OlivOS`启动时调用的接口直接来自于此，包括 `bootAPI`、`bootCLIAPI`、`bootConfigAPI`、`bootControlAPI`、`bootDataAPI`、`bootEventAPI`、`bootModelAPI`、`bootRuntimeAPI`。
 
 ### OlivOS/core/core
-`OlivOS/core/boot`目录下为`OlivOS`的核心组件，一些核心的功能诸如核心对象、插件加载器、账号管理机、消息抽象语法树、元数据、日志模块，都会放在这里。  
+`OlivOS/core/core`目录下为`OlivOS`的核心组件，一些核心的功能诸如核心对象、插件加载器、账号管理机、消息抽象语法树、元数据、日志模块，都会放在这里。  
+新增的核心模块包括 `scheduleAPI.py`、`pluginSchedule.py`（插件定时任务）、`opkAPI.py`（OPK 插件包处理）、`contentAPI.py`（主动调用）、`tkBridgeAPI.py`（Tk 兼容预览）、`accountMetadataAPI.py`（账号类型元数据）、`statisticsAPI.py`（运行统计）。
 
 ### OlivOS/core/info
-`OlivOS/core/info`目录下为`OlivOS`的全局信息，诸如版本信息、版本兼容性、资源文件源，等信息。  
+`OlivOS/core/info`目录下为`OlivOS`的全局信息，诸如版本信息、版本兼容性、资源文件源，等信息。
 
 ### OlivOS/core/inlineData
-`OlivOS/core/inlineData`目录下为`OlivOS`的内联数据，这些数据将在`OlivOS`启动时被加载，通常是一些静态数据，比如软件图标文件数据。  
+`OlivOS/core/inlineData`目录下为`OlivOS`的内联数据，这些数据将在`OlivOS`启动时被加载，通常是一些静态数据，比如软件图标文件数据。
 
 ### OlivOS/core/L10N
-`OlivOS/core/L10N`目录下为`OlivOS`的本地化组件，`L10N`是`localization`的缩写，这些组件将为`OlivOS`提供本地化支持。  
+`OlivOS/core/L10N`目录下为`OlivOS`的本地化组件，`L10N`是`localization`的缩写，这些组件将为`OlivOS`提供本地化支持。
 
 ### OlivOS/core/web
-`OlivOS/core/web`目录下为`OlivOS`的网络支持库，这些组件将为`OlivOS`提供诸如资源文件更新、代理识别等，网络相关服务支持。  
+`OlivOS/core/web`目录下为`OlivOS`的网络支持库，这些组件将为`OlivOS`提供诸如资源文件更新、代理识别等，网络相关服务支持。
 
 ## OlivOS/libBooter
-`OlivOS/libBooter`目录下为`OlivOS`的依赖二进制库的启动器组件，这些组件将为`OlivOS`提供诸如`go-cqgttp`、`walle-q`等二进制文件的挂载启动功能。  
+`OlivOS/libBooter`目录下为`OlivOS`的依赖二进制库的启动器组件，这些组件将为`OlivOS`提供诸如`go-cqhttp`、`walle-q`等二进制文件的挂载启动功能。
 
 ## OlivOS/nativeGUI
-`OlivOS/nativeGUI`目录下为`OlivOS`的Win平台原生GUI组件。  
+`OlivOS/nativeGUI`目录下为`OlivOS`的Windows平台原生GUI组件，包括 `multiLoginUIAPI`（Tk 登录管理器）、`nativeWinUIAPI`（托盘与 Tk 窗口）、`webviewUIAPI`（pywebview 网页窗口）。  
+原生 GUI 与 WebUI 是并行的管理入口：Windows 默认仍启动登录管理器与托盘，`--no-gui` 或 `proc_mode: webUI` 会跳过原生界面。
 
 ## OlivOS/thirdPartyModule
-`OlivOS/thirdPartyModule`目录下为`OlivOS`的第三方模块，原则上，不基于Pypi包管理且需要引入的第三方模块都要在这里引入。  
+`OlivOS/thirdPartyModule`目录下为`OlivOS`的第三方模块，原则上，不基于Pypi包管理且需要引入的第三方模块都要在这里引入。
 
 ## OlivOS/userModule
 `OlivOS/userModule`目录下为`OlivOS`的社区支持模块，这部分是社区贡献的非核心功能性模块。  
+其中 `UserConfDB` 会被插件加载器实例化为 `Proc.database`，属于插件可直接使用的核心接口。
+
+## OlivOS/webUI
+`OlivOS/webUI`目录下为浏览器管理端，包括 `serverAPI`（Flask REST 与 WebSocket）、`pageAPI`（页面与接口路由）、`authAPI`（认证）、`pluginFileAPI`（插件文件管理）、`themeBundleAPI`（主题打包）、`tkBridgeAPI`（Tk 兼容预览）等。  
+`static/` 为前端静态资源，`themes/` 为主题源目录；打包前由 `tools/build/embed_webui.py` 生成内嵌资源 `staticData.py`。
 
 ## plugin
 `plugin`目录下为`OlivOS`的插件目录。  
 
 ### plugin/app
-`plugin/app`目录下为`OlivOS`的插件加载目录，在这里的插件将被加载。
+`plugin/app`目录下为`OlivOS`的插件加载目录，在这里的插件将被加载。加载器会递归扫描子目录（最大深度 10），并收集任意层级的 `.opk` 文件。
+
+### plugin/backup
+`plugin/backup`目录用于存放插件备份。
+
+### plugin/cache
+`plugin/cache`目录用于存放插件缓存；WebUI 的 OPK 页面资源会释放到 `plugin/cache/webui/<namespace>/`。
 
 ### plugin/conf
-`plugin/conf`目录下为`OlivOS`的插件配置目录，存放插件的配置文件。
+`plugin/conf`目录下为`OlivOS`的插件配置目录，存放插件的配置文件；用户配置数据库为 `plugin/conf/UserConfAll.db`。
 
 ### plugin/data
 `plugin/data`目录下为`OlivOS`的插件数据目录，存放插件的数据文件。
 
+### plugin/tmp
+`plugin/tmp`目录用于存放插件临时文件，包括 OPK 解包目录与 IO 流缓存。
+
+## tests 与 tools
+`tests/` 为离线功能测试与浏览器用例；`tools/` 包含构建、本地化、覆盖率等脚本，例如 `tools/build/embed_webui.py`（生成 WebUI 内嵌资源）与 `tools/build/nuitka_build.py`（Nuitka 构建）。
+
 ## script
-`script`目录下存放了一些脚本文件，这些脚本文件可以帮助开发者快速进行一些操作，例如`start.bat`可以帮助开发者快速启动OlivOS实例。  
+`script`目录下存放了一些脚本文件，这些脚本文件可以帮助开发者快速进行一些操作，例如`start.bat`可以帮助开发者快速启动OlivOS实例。

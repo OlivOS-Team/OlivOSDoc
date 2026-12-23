@@ -42,7 +42,7 @@ OlivOSPluginTemplate/
 | path | `iframe` 必填字符串，每个条目只填写一个路径；相对于插件根目录，使用 `/` 分隔，可指向文件（如 `webui/index.html`、`panel.html`）或包含 `index.html` 的目录（如 `webui/`） |
 | url | `link` 必填，使用 `http://` 或 `https://` 地址 |
 
-例如，也可以在列表中添加 `{"title": "文档", "type": "link", "url": "https://docs.olivos.run/"}`，在新标签页打开外部网站。外部链接不会获得内嵌插件页面的消息桥接能力。
+例如，也可以在列表中添加 `{"title": "文档", "type": "link", "url": "https://doc.olivos.wiki/"}`，在新标签页打开外部网站。外部链接不会获得内嵌插件页面的消息桥接能力。
 
 **注册多个路径时，在 `webui_config` 中添加多个条目，每个条目各写一个 `path`。** 单个 `path` 不支持数组，也不能用逗号拼接多个路径。例如：
 
@@ -127,7 +127,7 @@ window.parent.postMessage(
 | request_id | 用于匹配回包的字符串，不超过 128 字符；每次请求应使用不同的非空值 |
 | payload | JSON 可序列化的业务数据，建议使用对象 |
 
-示例只发送一次请求。正式页面应像模板一样增加序号、保存待处理请求、设置超时，并处理发送失败和回包格式错误。宿主最多保留 128 个待回包的页面请求；单个 HTTP 请求体上限为 1 MiB，业务数据应尽量精简。
+示例只发送一次请求。正式页面应像模板一样增加序号、保存待处理请求、设置超时，并处理发送失败和回包格式错误。宿主最多保留 128 个待回包的页面请求；单个 HTTP 请求体上限为 10 MiB，文件上传上限为 100 MiB，业务数据应尽量精简。
 
 宿主会根据当前 iframe 确定插件命名空间，并添加运行期浏览器凭据和会话信息，然后将请求提交到 `/api/plugin_event`。插件页面不需要也不应该拿到密码、token 或 session，不能绕过消息桥直接调用核心 REST API。WebUI 密码只在核心登录时验证；本机修改密码会撤销旧会话和连接，插件无需增加密码管理接口，使用说明见 [WebUI 密码管理](../User/WebUI.md#webui-password-reset)。
 
@@ -229,7 +229,7 @@ HTML 中需有对应的输出节点，例如 `<output id="reply"></output>`。�
 - 侧栏每个条目右侧的 `×` 只关闭该页面，标题栏的 `×` 一次关闭全部存活页面。
 - **被切走（隐藏）的页面仍在后台运行**，定时器与轮询不会自行停止。宿主会向页面发送可见性通知，页面应据此暂停后台工作：
 
-````js
+```javascript
 // 声明状态：即使是普通脚本也要显式声明，模块或严格模式下未声明赋值会抛 ReferenceError
 let visible = true;
 
@@ -245,7 +245,7 @@ window.addEventListener('message', (event) => {
     if (!data || data.type !== 'olivos:plugin_visibility') return;
     visible = data.visible;        // false 时暂停轮询，true 时恢复
 });
-````
+```
 
 关键点是第二段：通知本身只改变状态，**必须由轮询循环去读取它**才会真正停发请求。若定时器已经跑起来，也可以在收到通知时 `clearInterval` / 重新 `setInterval`，效果相同。
 

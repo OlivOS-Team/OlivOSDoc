@@ -1,5 +1,7 @@
 # OPQ平台获取TOKEN
 
+> **已弃用**：OPQ 平台已停止维护，本页仅保留历史资料。当前版本请使用 NapCat、LLOneBot、Lagrange 或 Milky 等方式接入 QQ，配置见[账号管理](Account.md)。
+
 OPQ平台为了防止滥用存在特殊的`Token`机制，需要遵守其官方的续签机制，以下内容转自官方
 
 

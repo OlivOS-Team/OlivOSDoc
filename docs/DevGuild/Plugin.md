@@ -75,3 +75,26 @@
         *==================================*
 
 ```
+
+## 消息流
+
+上图描述了一次消息从平台到插件的路径：
+
+1. 适配器从平台接收事件，转换为 `OlivOS.API.Event`；
+2. `Event` 根据 `sdk_event` 类型调用对应 SDK 的 `get_Event_from_SDK`，确定 `func_type` 与 `data`；
+3. 插件加载器按 `(生效优先级, namespace)` 顺序遍历插件，并检查 `support` 平台开关；
+4. 每个匹配的插件调用 `main.Event` 中与 `func_type` 同名的方法；
+5. 插件可以通过 `plugin_event.send()` / `reply()` 主动发送，或通过 `set_block()` 阻止后续插件；
+6. 插件回调抛异常时，框架记录日志并调用 `set_block()`。
+
+## 加载与生命周期
+
+- 插件来自 `plugin/app` 的递归扫描与任意层级的 `.opk`；
+- `init` 在导入后立即调用，`init_after` 在所有插件加载后按优先级调用；
+- `save` 在重载或停止时调用；
+- 定时任务在 `init_after` 之后注册；
+- 默认 `treading_mode='full'`，同一插件的消息回调可能并发执行，共享状态需要插件自行同步。
+
+## 优先级
+
+`app.json` 的 `priority` 是默认值（缺省 10000，越小越先调用）；`conf/plugin_priority.json` 可以按 namespace 覆盖。覆盖只改变事件调用顺序，不改变 `import` / `init` 顺序。详见[插件模板](../DevPlugin/Template.md)。

@@ -28,6 +28,13 @@
 | platform['model'] | str | 消息源所基于模块模式<br/>例如`default` | - |
 | base_info | dict | 内容仅供内部使用，不推荐 | {} |
 | data | - | 此处略，以下详述 | - |
+| active | bool | 事件是否有效；为 `False` 时不会分发到插件 | - |
+| blocked | bool | 是否已被前序插件通过 `set_block()` 阻塞 | False |
+| plugin_info | dict | 当前插件上下文（命名空间、消息模式、队列等），由插件加载器填充 | - |
+| sdk_event | - | 平台原始事件对象；主动调用场景下为 `OlivOS.contentAPI.fake_sdk_event` | - |
+| sdk_event_type | type | `sdk_event` 的类型 | - |
+| log_func | callable | 日志函数，签名为 `log(level, message, segment=[])` | - |
+| indeAPI | OlivOS.API.inde_interface_T 或平台实现 | 平台专属接口对象；用 `indeAPI.hasAPI(name)` 判断当前平台是否提供某接口 | - |
 
 ###### bot_info_T 类型说明
 
@@ -41,6 +48,7 @@
 | hash | str | 机器人的哈希值 |
 | post_info | post_info_T对象 | 连接信息对象（详见下方post_info_T说明） |
 | extends | dict | 扩展信息字典（可用于存储额外的自定义信息） |
+| enable | bool | 账号是否启用（默认True） |
 | debug_mode | bool | 调试模式标志（默认False） |
 
 ###### post_info_T 类型说明
@@ -61,10 +69,10 @@
 | 成员 | 类型 | 解释 | 缺省 |
 |:---|:---|:---|:--:|
 | Proc_data | dict | 进程数据信息 | - |
-| Proc_data['bot_info_dict'] | list | 登录账号信息<br/>其中key为bot的hash<br/>value为类型为OlivOS.API.bot_info_T的机器人信息 | - |
+| Proc_data['bot_info_dict'] | dict | 登录账号信息<br/>其中key为bot的hash<br/>value为类型为OlivOS.API.bot_info_T的机器人信息 | - |
 | `Proc_data['qqGuildv2_self_openid']` | dict | 机器人在群内的 OpenID，key 为 bot 的 hash。<br/>**仅 QQ 官方机器人（qqGuildv2）有值**，其他平台不会出现这一项。<br/>机器人在一个群都没有、或从未成功取回过时为**空字典**；有过群请求并成功取回后才有值。 | `{}` |
 
-调用接口请参考[插件接口 -> 进程接口](/OlivOS_DevDoc_Plugin_API/#_3)章节。
+调用接口请参考[插件接口 -> 进程接口](API.md#process-api)章节。
 
 
 #### 调用入口
@@ -76,6 +84,8 @@
 
 
 ## 消息事件
+
+<a id="private-message-event"></a>
 
 ### 私聊消息事件
 
@@ -101,6 +111,7 @@ class Event(object):
 | message_id | ID | 消息索引 | - |
 | raw_message | MSG | 依照插件所制定的类型转换后的消息源内容 | - |
 | raw_message_sdk | MSG | 由平台所接收的消息源格式 | - |
+| font | int | 字体（平台相关） | None |
 
 ##### extend 字段
 
@@ -129,6 +140,38 @@ QQ 官方机器人（qqGuildv2）专属：
 | `qq_face_data` / `qq_attachment_segments` / `qq_ark_data` / `qq_message_scene_ext` / `qq_msg_idx` / `qq_ref_msg_idx` | 各类载荷解析结果 |
 | `qq_<字段>` | 官方 `d` 顶层字段镜像，动态项 |
 
+
+<a id="private-message-sent-event"></a>
+
+### 私聊消息发送事件
+
+#### 原型
+```python
+class Event(object):
+    def private_message_sent(plugin_event, Proc):
+        #plugin to do
+        pass
+```
+
+#### 描述
+该事件会在机器人自身通过其他客户端或接口发送私聊消息时被调用。数据来自协议端上报的自身消息（OneBot `message_sent` 事件），并非插件在本进程调用 `send()` 后必然触发。
+
+#### 数据
+| 成员 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| sub_type | str | 子类型 | - |
+| user_id | ID | 消息接收者的用户索引 | - |
+| sender | USER | 发送者的相关信息，通常为机器人自身账号 | - |
+| message | MSG | 依照插件所制定的类型转换后的消息内容 | - |
+| message_sdk | MSG | 由平台所接收的消息格式 | - |
+| message_id | ID | 消息索引 | - |
+| raw_message | MSG | 依照插件所制定的类型转换后的消息源内容 | - |
+| raw_message_sdk | MSG | 由平台所接收的消息源格式 | - |
+| font | int | 字体（平台相关） | None |
+
+`extend` 字段与[私聊消息事件](#private-message-event)一致。
+
+<a id="group-message-event"></a>
 
 ### 群聊消息事件
 
@@ -158,6 +201,7 @@ class Event(object):
 | message_id | ID | 消息索引 | - |
 | raw_message | MSG | 依照插件所制定的类型转换后的消息源内容 | - |
 | raw_message_sdk | MSG | 由平台所接收的消息源格式 | - |
+| font | int | 字体（平台相关） | None |
 
 ##### extend 字段
 
@@ -187,6 +231,38 @@ QQ 官方机器人（qqGuildv2）专属：
 | `qq_<字段>` | 官方 `d` 顶层字段镜像，动态项 |
 
 
+
+<a id="group-message-sent-event"></a>
+
+### 群聊消息发送事件
+
+#### 原型
+```python
+class Event(object):
+    def group_message_sent(plugin_event, Proc):
+        #plugin to do
+        pass
+```
+
+#### 描述
+该事件会在机器人自身通过其他客户端或接口发送群聊消息时被调用，来源与[私聊消息发送事件](#private-message-sent-event)相同。
+
+#### 数据
+| 成员 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| sub_type | str | 子类型 | - |
+| host_id | ID | 发送上层群的索引<br/>依平台区别通常为频道一类，不存在时缺省 | None |
+| group_id | ID | 发送群的索引 | - |
+| user_id | ID | 发送者的用户索引 | - |
+| sender | USER | 发送者的相关信息，通常为机器人自身账号 | - |
+| message | MSG | 依照插件所制定的类型转换后的消息内容 | - |
+| message_sdk | MSG | 由平台所接收的消息格式 | - |
+| message_id | ID | 消息索引 | - |
+| raw_message | MSG | 依照插件所制定的类型转换后的消息源内容 | - |
+| raw_message_sdk | MSG | 由平台所接收的消息源格式 | - |
+| font | int | 字体（平台相关） | None |
+
+`extend` 字段与[群聊消息事件](#group-message-event)一致。
 
 ## 通知事件
 
@@ -330,6 +406,7 @@ class Event(object):
 | 成员 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
 | group_id | ID | 发送群的索引 | - |
+| host_id | ID | 上层容器索引（频道等），不存在时为 None | None |
 | operator_id | ID | 操作者的用户索引 | - |
 | user_id | ID | 被操作者的用户索引 | - |
 | action | str | 表明动作<br/>`leave`时表明主动离开<br/>`kick`时表明被踢出<br/>`kick_me`时表明被踢出的是机器人本身 | - |
@@ -352,6 +429,7 @@ class Event(object):
 | 成员 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
 | group_id | ID | 发送群的索引 | - |
+| host_id | ID | 上层容器索引（频道等），不存在时为 None | None |
 | operator_id | ID | 操作者的用户索引 | - |
 | user_id | ID | 被操作者的用户索引 | - |
 | action | str | 表明动作<br/>`approve`时表明被同意放行加入<br/>`invite`时表明被邀请加入 | - |
@@ -377,6 +455,7 @@ class Event(object):
 | operator_id | ID | 操作者的用户索引 | - |
 | user_id | ID | 被操作者的用户索引 | - |
 | duration | int | 被禁言的时长，`0`表示解除禁言 | - |
+| action | str | `ban` 表示禁言，`unban` 表示解除禁言 | `unban` |
 
 
 ### 好友添加事件
@@ -456,7 +535,7 @@ class Event(object):
 #### 数据
 | 成员 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| group_id | ID | 该群索引，当发生在私聊中时为`None` | - |
+| group_id | ID | 该群索引；私聊场景由适配器决定，可能为 `None`（OneBot）或核心默认值 `'-1'`（其他适配器） | `'-1'` |
 | user_id | ID | 操作者的用户索引 | - |
 | target_id | ID | 被操作者的用户索引 | - |
 
@@ -477,9 +556,30 @@ class Event(object):
 #### 数据
 | 成员 | 类型 | 解释 | 缺省 |
 |:--:|:--:|:---|:--:|
-| group_id | ID | 该群索引，当发生在私聊中时为`None` | - |
-| user_id | ID | 操作者的用户索引 | - |
+| group_id | ID | 该群索引 | - |
+| user_id | ID | 荣誉所属用户的索引 | - |
 | type | str | `talkative`、`performer`、`emotion`<br/>分别对应龙王、群聊之火、快乐源泉 | - |
+
+
+### 群红包运气王事件
+
+#### 原型
+```python
+class Event(object):
+    def group_lucky_king(plugin_event, Proc):
+        #plugin to do
+        pass
+```
+
+#### 描述
+该事件会在群红包的运气王产生时被调用（OneBot `notice.notify` 的 `lucky_king` 子类型）。
+
+#### 数据
+| 成员 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| group_id | ID | 该群索引 | - |
+| user_id | ID | 发红包的用户索引 | - |
+| target_id | ID | 抢到最大红包（运气王）的用户索引 | - |
 
 
 ## 请求事件
@@ -552,7 +652,45 @@ class Event(object):
 
 
 ## 元事件
-这些事件中`plugin_event`未说明的默认只传递`None`
+初始化、存储、菜单等插件生命周期事件中，未说明的 `plugin_event` 默认只传递 `None`；平台元事件（`lifecycle`、`heartbeat`）会携带正常的事件对象。
+
+
+### 生命周期事件
+
+#### 原型
+```python
+class Event(object):
+    def lifecycle(plugin_event, Proc):
+        #plugin to do
+        pass
+```
+
+#### 描述
+该事件由 OneBot 协议端在连接状态变化时上报，与插件的 `init` / `init_after` 生命周期无关。
+
+#### 数据
+| 成员 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| action | str | `enable`（协议端启用）、`disable`（协议端停用）、`connect`（连接建立） | - |
+
+
+### 心跳事件
+
+#### 原型
+```python
+class Event(object):
+    def heartbeat(plugin_event, Proc):
+        #plugin to do
+        pass
+```
+
+#### 描述
+该事件由 OneBot 协议端按心跳间隔上报。
+
+#### 数据
+| 成员 | 类型 | 解释 | 缺省 |
+|:--:|:--:|:---|:--:|
+| interval | int | 心跳间隔，单位由协议端决定（OneBot 为毫秒） | - |
 
 
 ### 初始化事件

@@ -63,3 +63,18 @@
 
 + `={bothash}`：指定该模块所对应的bot的hash
 + `+{subname}`：指定该模块所对应的子模块名称
+
+## 启动生命周期
+
+启动时由 `bootAPI.Entity` 创建 `BootContext`，接管控制队列、日志队列与运行监控；`bootModelAPI` 通过模型处理器注册表启动 `system.init` 中的组件，替代了早期的内联分支。组件的启动、停止与重载由生命周期 seam 统一处理。
+
+## WebUI 与原生 GUI
+
+除上图列出的组件外，当前还存在：
+
+- `OlivOS.webUI.serverAPI`：Flask REST 与 WebSocket 共用一个监听端口，订阅 Control 总线；
+- `OlivOS.nativeWinUIAPI`：Windows 托盘与 Tk 窗口；
+- `OlivOS.multiLoginUIAPI`：Tk 登录管理器；
+- `OlivOS.webviewUIAPI`：pywebview 网页窗口。
+
+原生 GUI 与 WebUI 是并行的管理入口；`--no-gui` 或 `system.proc_mode: webUI` 会跳过原生界面。详见[文件结构](File.md)与[启动与配置](Boot.md)。

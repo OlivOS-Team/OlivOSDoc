@@ -7,11 +7,20 @@
 
 总的来说，`OlivOS`是一个可以同时支持多平台与多账号的交互栈框架，对于`OlivOS`来说，每一个账号都是一个独立的连接实例，你可以通过配置来对其进行分配。
 
+## 账号管理入口
+
+当前有两种管理入口，二者修改同一份 `conf/account.json`：
+
+- **WebUI 账号页**：跨平台可用，支持新增、编辑、删除、启停、导入/导出、QQ 官方扫码创建、搜索与排序；保存时先写网页草稿，点击“保存并应用”后写入配置并重建账号连接。默认地址与登录方式见 [WebUI](WebUI.md)。
+- **Tk 登录管理器**：Windows 默认在启动时打开，适合在本机快速增改账号；`--noblock`、`--no-gui` 或 `proc_mode: webUI` 会跳过它。
+
+无论使用哪种入口，保存后都会写回同一份账号配置文件；手工编辑 JSON 时请先停止实例或确认已了解热重载行为。
+
 ## 账号配置文件
 
-账号配置文件通常为`conf/account.json`，这是一个`JSON`格式的配置文件，你可以通过修改这个文件来对账号进行配置，但是在`Win`平台上，你还可以用启动时会自动启动的账号编辑器来进行管理，账号编辑器将会按照后文中账号类型与条目对应的关系来自动帮你填写必要的信息，并为你提供填写其余部分的输入框，并帮助你检查是否填写妥当。  
+账号配置文件通常为`conf/account.json`，这是一个`JSON`格式的配置文件，你可以通过修改这个文件来对账号进行配置。在 Windows 平台上，启动时默认会打开 Tk 账号编辑器，也可以使用 WebUI 账号页进行管理；两种入口都会按照后文中账号类型与条目对应的关系填写必要信息，并检查配置是否完整。  
 
-如下图所示，这是一个账号编辑器的截图，你可以在这里对账号进行编辑。  
+如下图所示，这是一个 Tk 账号编辑器的截图，你可以在这里对账号进行编辑。该截图为 `0.11.40` 版登录管理器，当前版本界面可能不同；WebUI 账号页的布局与它不同。  
 
 ![User_Account_002](/User/img/User_Account_002.png)  
 
@@ -85,7 +94,7 @@
 
 
 #### QQ/NapCat/默认
-`NapCatQQ`是一个基于`Onebot`协议的`QQ`机器人协议端，它以PC端的`NTQQ`为基础使用了先进的技术进行实现，是`go-cqhttp`的优秀替代品与接替者，这是它的官方页面[NapCatQQ](https://napneko.github.io)  
+`NapCatQQ`是一个基于`Onebot`协议的`QQ`机器人协议端，它以PC端的`NTQQ`为基础使用了先进的技术进行实现，是`go-cqhttp`的优秀替代品与接替者，这是它的官方仓库[NapCatQQ](https://github.com/NapNeko/NapCatQQ)  
 这种连接方式会由`OlivOS`自动接管`NapCatQQ`的启动流程。  
 目前强烈推荐该种方法，此外它还支持以`onebotV11/Http`进行分离式部署。  
 
@@ -95,7 +104,7 @@
 |:---|:---|
 | platform_type | "qq" |
 | sdk_type | "onebot" |
-| model_type | "napcat_show" |
+| model_type | "napcat_show_new" |
 | server.auto | true |
 | server.type | "post" |
 
@@ -111,7 +120,7 @@
 #### QQ/GoCq
 `go-cqhttp`是一个基于`Onebot`协议的`QQ`机器人协议端，这是它的官方页面[go-cqhttp](https://docs.go-cqhttp.org/)  
 这种连接方式会由`OlivOS`自动接管`go-cqhttp`的启动流程。  
-目前强烈推荐`QQ/GoCq/安卓手机`和`QQ/GoCq/安卓平板`，因为这两种模式收到了`OlivOS`的特别技术支持。  
+`go-cqhttp` 已停止维护，以下模式仅用于兼容既有部署；新部署建议优先使用 NapCat、LLOneBot 或 Lagrange。`QQ/GoCq/安卓手机` 和 `QQ/GoCq/安卓平板` 仍保留 `OlivOS` 的特别技术支持。  
 
 **固定配置**
 
@@ -180,6 +189,40 @@
 
 ---
 
+#### Milky/自动
+`Milky` 是一类基于 OneBot 协议的 QQ 协议端实现，可通过自动模式连接。`OlivOS` 会接管协议端的启动流程，适合本机一体化部署。
+
+**固定配置**
+
+| 名称 | 配置 |
+|:---|:---|
+| platform_type | "qq" |
+| sdk_type | "onebot" |
+| model_type | 详见可变配置 |
+| server.auto | true |
+| server.type | "auto" |
+
+**可变配置**
+
+| 账号类型 | model_type |
+|:---|:---|
+| Milky/自动 | "milky_default" |
+| Milky/自动/Yogurt | "yogurt_milky" |
+| Milky/自动/LLOneBot | "llonebot_milky" |
+| Milky/自动/Lagrange | "lagrange_milky" |
+
+**所需配置**
+
+| 名称 | 填写说明 |
+|:---|:---|
+| id | 机器人账号 |
+| server.host | 协议端主机地址 |
+| server.port | 协议端端口 |
+| server.access_token | 协议端 Token，按协议端要求填写 |
+
+
+<a id="opq-deprecated"></a>
+
 #### QQ/OPQ(已弃用)
 这种连接方式会由`OlivOS`自动接管`OPQBot`的启动流程。  
 请注意，OPQBot（原IOTQQ）基于远程协议端实现，可以基本理解为，在远程服务器上为你的账号分配一个QQ虚拟机，而OlivOS对接的OPQBot只是一个连接这个虚拟机的客户端，本地几乎没有什么东西，它需要将你的登录凭证上交至远端的OPQBot官方（与OlivOS无关的第三方），且OPQBot为闭源框架，该过程无法监督，所以你的账号几乎一定会面临安全风险（比如框架跑路后可能报废）；对于这类第三方的协议框架对接方式，如果出现这种情况，**OlivOS官方将不会对此负责，也无法做出任何补偿**，请**仔细斟酌**后再考虑使用该种登录方案，如果无法接受，**OlivOS将同样为你提供其它更安全的登陆方式，OPQBot只是OlivOS已经对接的20多种对接方式中的一种**。  
@@ -226,14 +269,14 @@
 
 #### onebotV11/Http
 
-这种连接方式适配了OnebotV11协议的Http接口，这种接口通常用于连接`go-cqhttp`、`NapCatQQ`、`OpenShamrock`、`LiteLoader-OnebotV11`等协议端。    
+这种连接方式适配了OnebotV11协议的Http接口，这种接口通常用于连接`go-cqhttp`、`NapCatQQ`、`OpenShamrock`、`LiteLoader-OnebotV11`等协议端。账号类型中另有 `onebotV11/正向WS/NapCat`、`onebotV11/正向WS/LLOneBot`、`onebotV11/正向WS/Lagrange` 等预置项，用于正向 WebSocket 部署。    
 OlivOS同样提供了对于这其中部分协议端的更进一步封装，这部分会在后文中提及，此处的连接方式是最为通用的连接方式。    
 需要注意的是，这种对接模式会生成以下两个通信：  
 
 + 一个`OlivOS`向`协议端`方向的`正向HTTP`（`协议端`作为服务器），这个方向的监听端口由`协议端`开启，需要在账号信息中配置  
 + 一个`协议端`向`OlivOS`方向的`反向HTTP`（`OlivOS`作为服务器），这个方向的的监听端口由`OlivOS`开启  
 
-如果需要指定配置则需要使用`conf/basic.json`配置文件进行配置，默认为`55001`，如果被占用则会自行寻找一个闲置端口，请关注日志  
+如果需要指定配置则需要使用`conf/basic.json`配置文件进行配置，默认为`55001`，如果被占用则会自行寻找一个闲置端口，请关注日志。`conf/basic.json` 通常由发布包提供；源码运行时如果缺失，核心会使用内置默认值且不会自动生成该文件，可以在工作目录中自行创建后再修改 `models` 下的对应配置。
 你需要在`协议端`配置`http://<ip>:<port>/OlivOSMsgApi/<platform>/<sdk>/<model>`的上报地址  
 如，`http://127.0.0.1:55001/OlivOSMsgApi/qq/onebot/default`  
 
@@ -349,7 +392,7 @@ OlivOS同样提供了对于这其中部分协议端的更进一步封装，这�
 #### OPQBot/正向WS(已弃用)
 
 这种连接方式适配了`OPQBot`的正向Websocket协议。  
-请注意，OPQBot（原IOTQQ）基于远程协议端实现，可以基本理解为，在远程服务器上为你的账号分配一个QQ虚拟机，而OlivOS对接的OPQBot只是一个连接这个虚拟机的客户端，本地几乎没有什么东西，它需要将你的登录凭证上交至远端的OPQBot官方（与OlivOS无关的第三方），且OPQBot为闭源框架，该过程无法监督，所以你的账号几乎一定会面临安全风险（比如框架跑路后可能报废）；对于这类第三方的协议框架对接方式，如果出现这种情况，**OlivOS官方将不会对此负责，也无法做出任何补偿**，请**仔细斟酌**后再考虑使用该种登录方案，如果无法接受，**OlivOS将同样为你提供其它更安全的登陆方式，OPQBot只是OlivOS已经对接的20多种对接方式中的一种**。  
+风险与弃用说明同 [QQ/OPQ](#opq-deprecated) 章节，此处不再重复。  
 
 对接此方法需要一个`Token`，你需要加入官方群进行`Token`申请和每日`签到`续签这个`Token`，这是`OPQ`官方要求的避免滥用的必要措施。  
 
@@ -432,6 +475,27 @@ KOOK官方的相关文档可以在[这里](https://developer.kookapp.cn/)找到�
 | 名称 | 填写说明 |
 |:---|:---|
 | server.access_token | 填写从KOOK官方获取的Token |
+
+
+#### 黑盒语音
+这种连接方式对接了黑盒语音开放平台的官方机器人接口。
+
+**固定配置**
+
+| 名称 | 配置 |
+|:---|:---|
+| platform_type | "xiaoheihe" |
+| sdk_type | "xiaoheihe_link" |
+| model_type | "default" |
+| server.auto | true |
+| server.type | "websocket" |
+
+**所需配置**
+
+| 名称 | 填写说明 |
+|:---|:---|
+| id | 机器人 ID |
+| server.access_token | 机器人令牌 |
 
 
 ---

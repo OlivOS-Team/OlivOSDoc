@@ -50,6 +50,14 @@ plugins:
         'OlivOS_DevDoc_Technology.md': 'DevGuild/Technology.md'
         'EcoSystem.md': 'Community/EcoSystem.md'
         'EcoSystem/EcoSystem.md': 'Community/EcoSystem.md'
+        'OlivOS_DevEnv.md': 'DevGuild/Env.md'
+        'OlivOS_DevFile.md': 'DevGuild/File.md'
+        'OlivOS_DevFramework.md': 'DevGuild/Framework.md'
+        'OlivOS_DevOpenSource.md': 'DevGuild/OpenSource.md'
+        'OlivOS_DevPlugin.md': 'DevGuild/Plugin.md'
+        'OlivOS_DevTechnology.md': 'DevGuild/Technology.md'
+        'OlivOS_DevDoc_DevGuide.md': 'Intro.md'
+        '_Intro.md': 'Intro.md'
 markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
@@ -61,6 +69,12 @@ markdown_extensions:
 extra_css:
   - stylesheets/extra.css
 
+# 版本基线：文档跟随 OlivOS main 分支。
+# 暂未接入 mike 多版本；后续接入时复用这里的版本字段。
+extra:
+  olivos_version: "1.0.7"
+  docs_channel: "main"
+
 nav:
   - 首页: index.md
   - 使用:
@@ -68,14 +82,16 @@ nav:
       - 开始使用: User/Intro.md
       - 账号管理: User/Account.md
       - WebUI: User/WebUI.md
+      - 命令行与启动参数: User/CLI.md
       #- OPQ注意事项: User/OPQ.md
     - 协议端:
-      - OnebotV11: Protocol/OlivOSOnebotV11.md
+      - OlivOSOnebotV11: Protocol/OlivOSOnebotV11.md
   - 开发:
     - 开发手册: Intro.md
     - 插件开发:
       - 插件模板: DevPlugin/Template.md
-      - WebUI 页面: DevPlugin/WebUI.md
+      - WebUI 页面开发: DevPlugin/WebUI.md
+      - 主题开发: DevPlugin/Theme.md
       - 插件定时任务: DevPlugin/Schedule.md
       - 框架事件: DevPlugin/Event.md
       - 插件接口: DevPlugin/API.md
@@ -89,10 +105,12 @@ nav:
       - 文件结构: DevGuild/File.md
       - 组件框架: DevGuild/Framework.md
       - 插件架构: DevGuild/Plugin.md
+      - 启动与配置: DevGuild/Boot.md
+      - 构建与发布: DevGuild/Build.md
       #- 产品模型
       #- 实现细节
     - 社区指引:
-      - 阿罗悖论: CommunityGuild/Elect.md
+      - 民主选举中的一些问题: CommunityGuild/Elect.md
   - 生态: Community/EcoSystem.md
   - OlivaDice: https://wiki.dice.center/
   - 论坛: https://forum.olivos.run

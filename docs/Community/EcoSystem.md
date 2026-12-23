@@ -5,7 +5,7 @@
 ### 开发模板
 | 插件名称 | 说明 | 仓库地址 | 主导作者 |
 |:--:|:---|:---|:--:|
-| OlivOS插件模板 | 最初也是最基础的插件开发模板 | [OlivOS-Team/OlivOS-Plugin-Template](https://github.com/OlivOS-Team/OlivOS-Plugin-Template) | [lunzhiPenxil](https://github.com/lunzhiPenxil) |
+| OlivOS插件模板 | 最初也是最基础的插件开发模板 | [OlivOS-Team/OlivOSPluginTemplate](https://github.com/OlivOS-Team/OlivOSPluginTemplate) | [lunzhiPenxil](https://github.com/lunzhiPenxil) |
 
 ### 中间件
 | 插件名称 | 说明 | 仓库地址 | 主导作者 |
