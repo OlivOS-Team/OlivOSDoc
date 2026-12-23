@@ -16,4 +16,5 @@
 
 ### 插件市场
 - [OlivOS 插件市场](https://plugin.olivos.run/)
+- [OlivOS 插件市场（中国大陆地区备用站）](https://plugins.olivos.run/)
 - [OlivOS论坛 - 插件市场](https://forum.olivos.run/t/plugin)
