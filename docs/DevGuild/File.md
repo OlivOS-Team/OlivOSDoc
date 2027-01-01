@@ -44,7 +44,7 @@
 └─tools
 ```
 
-运行期还会生成 `data/`（`audios`、`files`、`images`、`videos`、`webui`）、`lib/`、`logfile/`、`llbot/`、`build/`、`dist/`、`tmp/`、`test-results/` 等目录，这些不属于源码跟踪范围。
+运行期还会生成 `data/`（`audios`、`files`、`images`、`videos`、`webui`）、`themes/`（外部主题库，见[主题开发](../DevPlugin/Theme.md#plugin-and-user-themes)）、`lib/`、`logfile/`、`llbot/`、`build/`、`dist/`、`tmp/`、`test-results/` 等目录，这些不属于源码跟踪范围。
 
 ## main.py
 `main.py`是OlivOS的程序入口，它将完成`OlivOS`的实例化并启动OlivOS。  

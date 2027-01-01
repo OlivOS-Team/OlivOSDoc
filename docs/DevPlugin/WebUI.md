@@ -215,7 +215,7 @@ HTML 中需有对应的输出节点，例如 `<output id="reply"></output>`。�
 
 - `connect-src 'none'` 禁止网页直接发起 `fetch`、XHR 或 WebSocket 请求。需要读写插件数据时，通过消息桥交给 Python 处理，并在 Python 中校验输入、处理文件或网络异常。
 - 默认不允许外部 CDN 脚本和样式。模板将 HTML、CSS 和 JavaScript 放在同一个可读的 `index.html` 中，避免构建工具和额外资源请求。复杂前端应在实际沙箱中验证模块加载与资源访问。
-- 宿主不会向页面发布 token、session 或专用主题同步事件。页面维护自己的样式；模板使用 `prefers-color-scheme` 适配浏览器提供的深浅配色。
+- 宿主不会向页面发布 token、session 或专用主题同步事件。页面维护自己的样式；模板使用 `prefers-color-scheme` 适配浏览器提供的深浅配色。插件如需为宿主提供主题，请使用 Python 侧的 `OlivOS.themeAPI` / `Proc.theme` 安装到主题库，见[主题开发](Theme.md#plugin-and-user-themes)；插件页面本身不会跟随宿主主题。
 
 打开外部文档或教程页面时使用 `<a href="..." target="_blank" rel="noopener">`；弹窗脱离沙箱，外部站点按正常源运行。下载应由用户手势触发（点击），不要尝试在页面加载时自动导出。
 
