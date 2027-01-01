@@ -95,6 +95,73 @@ Proc.get_main_root()
 ```
 返回 OlivOS 的运行根目录。
 
+<a id="process-theme-api"></a>
+
+### 插件主题
+
+```python
+Proc.theme
+```
+
+`Proc.theme` 是插件主题库的薄封装，用于为宿主 WebUI 安装、更新、卸载和查询外部主题。主题会写入当前运行目录下的 `./themes/`，并在 WebUI 主题页中与内置主题一并展示；主题包格式、来源判定与排序规则详见[主题开发](Theme.md#plugin-and-user-themes)。
+
+模块级接口 `OlivOS.themeAPI` 提供同名方法，并额外接受 `proc` 关键字参数用于发送 WebUI 变更通知；`Proc.theme` 会自动把当前 `Proc` 作为通知通道。旧版本 OlivOS 可能没有 `Proc.theme` / `OlivOS.themeAPI`，调用前应使用 `getattr(Proc, 'theme', None)` 或 `getattr(OlivOS, 'themeAPI', None)` 判断。
+
+#### 方法
+
+| 方法 | 说明 |
+|:--:|:---|
+| `Proc.theme.install(source, *, namespace=None, plugin_event=None, replace=True)` | 安装主题。`source` 可为主题目录路径或主题包字典 `{'manifest': dict, 'css': str, 'behavior': str}`；目标已存在且来源一致时，`replace=True` 会覆盖更新（`status` 为 `updated`），`replace=False` 时报错。 |
+| `Proc.theme.update(source, *, namespace=None, plugin_event=None)` | 更新当前插件已安装的主题；未安装或来源不一致时抛出 `ThemeAPIError`。 |
+| `Proc.theme.uninstall(theme_id, *, namespace=None, plugin_event=None)` | 卸载当前插件安装的主题；不能卸载内置主题、用户手动放置的主题或其他插件安装的主题。 |
+| `Proc.theme.list(namespace=None)` | 列出主题库中的有效外部主题；传入 `namespace` 时只返回当前插件安装的主题。 |
+| `Proc.theme.get(theme_id)` | 查询单个外部主题的信息；不存在、不合法或与当前 OlivOS 版本不兼容时抛出 `ThemeAPIError`。 |
+
+模块级 `OlivOS.themeAPI` 的对应方法还接受 `proc=None`（传入 `Proc` 后会向 WebUI 发送 `themes_changed` 通知）；`uninstall` 另有 `force=False` 参数，`force=True` 会跳过来源校验并在主题不存在时幂等返回成功（仅供 WebUI 删除接口与内部管理使用，插件不应依赖）。`OlivOS.themeAPI.list` 与 `OlivOS.themeAPI.list_themes` 等价。
+
+#### 参数与返回
+
+| 参数 / 返回 | 类型 | 说明 |
+|:--:|:--:|:---|
+| source | str / dict | 主题源目录或主题包字典；目录需包含 `theme.json`，可包含 `theme.css`、`theme.js` |
+| namespace | str | 调用方插件 `namespace`，与 `plugin_event` 至少提供一个；`install` 时写入 `install.json` 的来源 |
+| plugin_event | Event | 提供时自动从 `plugin_event.plugin_info['namespace']` 解析 `namespace`，并用插件名作为来源显示名 |
+| theme_id | str | 主题 ID，须匹配 `^[a-z0-9][a-z0-9-]{1,31}$`，且不能与内置主题冲突 |
+| replace | bool | `install` 时是否允许覆盖当前插件已安装的同名主题，缺省 `True` |
+| install / update 返回值 | dict | `theme_id`、`status`（`installed` 或 `updated`）、`namespace`、`apiVersion`；主题声明了 `version` 时附带 `version` |
+| uninstall 返回值 | dict | `theme_id`、`status`（`uninstalled`） |
+| list / get 返回值 | list / dict | 每项包含 `theme_id`、`name`、`description`、`order`、`scheme`、`origin`（`plugin` 或 `user`）；插件安装的主题还包含 `source`、`installed_at`、`updated_at`，有版本时包含 `version` |
+
+失败时抛出 `OlivOS.themeAPI.ThemeAPIError`（`ValueError` 的子类），错误信息说明具体原因，例如 ID 非法、与内置主题冲突、已被用户或其他插件占用、未安装、来源不一致或版本不兼容。
+
+#### 规则与注意事项
+
+- 插件接口只操作带同来源 `install.json` 的主题；目标主题已被用户手动放置（无 `install.json`）或其他插件安装时，`install` / `update` / `uninstall` 均拒绝并报错。内置主题不可被占用、修改或卸载。
+- 主题生命周期与插件解绑：插件卸载、禁用或重载不会自动删除或修改 `./themes/` 中已安装的主题；如需清理，插件可在自身的事件钩子中调用 `Proc.theme.uninstall(...)`。
+- **OPK 插件注意事项**：OPK 解包目录在加载结束、`init_after` 执行前会被清理。请在 `Event.init` 中读取插件自带的主题目录并调用 `install`，或把主题源放到插件 `data/` 目录长期读取，或直接以字典形式传入主题内容。
+- 主题应自包含，不要依赖 `/plugin/<namespace>/...` 资源路径；外部主题的 `theme.css` / `theme.js` 没有运行时沙箱，仅安装可信主题。完整规则与安全边界见[主题开发](Theme.md#plugin-and-user-themes)。
+- 安装、更新、卸载后接口会通过控制总线向 WebUI 发送 `themes_changed`，已打开的主题页会显示“主题库已变更”提示与刷新按钮；当前不做无刷新热重载，刷新页面即可看到变化。
+
+```python
+import os
+
+THEME_SOURCE = os.path.join(os.path.dirname(__file__), 'themes', 'my-theme')
+
+
+class Event(object):
+    def init(plugin_event, Proc):
+        if getattr(Proc, 'theme', None) is None:
+            return
+        Proc.theme.install(THEME_SOURCE, namespace='MyPlugin')
+
+    def menu(plugin_event, Proc):
+        if (
+            plugin_event.data.namespace == 'MyPlugin'
+            and plugin_event.data.event == 'MyPlugin_Update_Theme'
+        ):
+            Proc.theme.update(THEME_SOURCE, plugin_event=plugin_event)
+```
+
 ## 插件接口
 
 以下接口普遍还接受尾部参数 `flag_log=True`、`remote=False`：`flag_log` 控制是否记录调用日志，`remote` 用于远端转发场景。各接口的参数表只列出业务参数，不再逐一重复这两个参数。
